@@ -800,9 +800,17 @@ function normalizeEvidenceMeta(item: DamageEvidenceFile): { name: string; type: 
 
   const uriTail = item.uri ? item.uri.split('/').pop()?.split('?')[0] : '';
   const candidateName = (item.fileName || uriTail || '').trim() || `evidence${defaultExt}`;
-  const hasExt = /\.[a-z0-9]{2,5}$/i.test(candidateName);
-  const name = hasExt ? candidateName : `${candidateName}${defaultExt}`;
-  return { name, type };
+  const match = candidateName.match(/(\.[a-z0-9]{2,5})$/i);
+  const ext = match ? match[1].toLowerCase() : defaultExt;
+  const rawStem = match ? candidateName.slice(0, -ext.length) : candidateName;
+  const safeStem = rawStem.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'evidence';
+  return { name: `${safeStem}${ext}`, type };
+}
+
+function multipartRequestConfig() {
+  return Platform.OS !== 'web'
+    ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+    : { timeout: 120000 };
 }
 
 async function appendEvidence(form: FormData, item: DamageEvidenceFile): Promise<void> {
@@ -840,11 +848,11 @@ export async function submitDamageReport(
     }
     for (const item of files) await appendEvidence(form, item);
     // Explicitly set multipart Content-Type on native (matching listingsService) so Android/iOS serialize FormData reliably.
-    const config =
-      Platform.OS !== 'web'
-        ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
-        : { timeout: 120000 };
-    const { data } = await http.post<any>(`/orders/${orderId}/damage-report/`, form, config);
+    const { data } = await http.post<any>(
+      `/orders/${orderId}/damage-report/`,
+      form,
+      multipartRequestConfig(),
+    );
     return { id: data?.id, status: String(data?.status ?? 'submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));
@@ -865,11 +873,11 @@ export async function submitDisputeResponse(
     const form = new FormData();
     form.append('description', description.trim());
     for (const item of files) await appendEvidence(form, item);
-    const config =
-      Platform.OS !== 'web'
-        ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
-        : { timeout: 120000 };
-    const { data } = await http.post<any>(`/orders/${orderId}/dispute-response/`, form, config);
+    const { data } = await http.post<any>(
+      `/orders/${orderId}/dispute-response/`,
+      form,
+      multipartRequestConfig(),
+    );
     return { id: data?.id, status: String(data?.status ?? 'response_submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));
