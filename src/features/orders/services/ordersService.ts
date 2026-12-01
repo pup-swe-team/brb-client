@@ -792,10 +792,21 @@ export interface DamageReportResult {
   status: string;
 }
 
+function normalizeEvidenceMeta(item: DamageEvidenceFile): { name: string; type: string } {
+  const defaultType = item.kind === 'photo' ? 'image/jpeg' : 'video/mp4';
+  const defaultExt = item.kind === 'photo' ? '.jpg' : '.mp4';
+  const rawMime = (item.mimeType || '').trim();
+  const type = rawMime.includes('/') ? rawMime : defaultType;
+
+  const uriTail = item.uri ? item.uri.split('/').pop()?.split('?')[0] : '';
+  const candidateName = (item.fileName || uriTail || '').trim() || `evidence${defaultExt}`;
+  const hasExt = /\.[a-z0-9]{2,5}$/i.test(candidateName);
+  const name = hasExt ? candidateName : `${candidateName}${defaultExt}`;
+  return { name, type };
+}
+
 async function appendEvidence(form: FormData, item: DamageEvidenceFile): Promise<void> {
-  const fallbackName = item.kind === 'photo' ? 'photo.jpg' : 'video.mp4';
-  const name = item.fileName || fallbackName;
-  const type = item.mimeType || (item.kind === 'photo' ? 'image/jpeg' : 'video/mp4');
+  const { name, type } = normalizeEvidenceMeta(item);
 
   if (Platform.OS === 'web') {
     if (item.file) {
@@ -814,6 +825,7 @@ export async function submitDamageReport(
   orderId: string,
   description: string,
   files: DamageEvidenceFile[],
+  returnCode?: string,
 ): Promise<DamageReportResult> {
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 500));
@@ -823,9 +835,16 @@ export async function submitDamageReport(
   try {
     const form = new FormData();
     form.append('description', description.trim());
+    if (returnCode?.trim()) {
+      form.append('return_code', returnCode.trim());
+    }
     for (const item of files) await appendEvidence(form, item);
-    // Content-Type is left unset so each platform adds the multipart boundary.
-    const { data } = await http.post<any>(`/orders/${orderId}/damage-report/`, form, { timeout: 120000 });
+    // Explicitly set multipart Content-Type on native (matching listingsService) so Android/iOS serialize FormData reliably.
+    const config =
+      Platform.OS !== 'web'
+        ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+        : { timeout: 120000 };
+    const { data } = await http.post<any>(`/orders/${orderId}/damage-report/`, form, config);
     return { id: data?.id, status: String(data?.status ?? 'submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));
@@ -846,7 +865,11 @@ export async function submitDisputeResponse(
     const form = new FormData();
     form.append('description', description.trim());
     for (const item of files) await appendEvidence(form, item);
-    const { data } = await http.post<any>(`/orders/${orderId}/dispute-response/`, form, { timeout: 120000 });
+    const config =
+      Platform.OS !== 'web'
+        ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+        : { timeout: 120000 };
+    const { data } = await http.post<any>(`/orders/${orderId}/dispute-response/`, form, config);
     return { id: data?.id, status: String(data?.status ?? 'response_submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));

@@ -25,7 +25,6 @@ import {
 } from '../../../shared/components';
 import { colors, spacing, text, radius } from '../../../theme';
 import {
-  confirmReturn,
   DamageEvidenceFile,
   submitDamageReport,
 } from '../services/ordersService';
@@ -133,11 +132,9 @@ export default function ReportDamageScreen({ navigation, route }: any) {
     setSubmitting(true);
     setError('');
     try {
-      // Only confirm return with damaged=true when actually submitting the report (FE-BUG-5009)
-      if (returnCode) {
-        await confirmReturn(orderId, returnCode, { damaged: true });
-      }
-      await submitDamageReport(orderId, description, evidence);
+      // Submit atomically with returnCode when coming from return verification so
+      // an interrupted or failed upload never leaves the order Disputed with 0 evidence.
+      await submitDamageReport(orderId, description, evidence, returnCode);
       setSuccessVisible(true);
     } catch (err) {
       const msg =
