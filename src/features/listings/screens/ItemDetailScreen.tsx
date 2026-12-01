@@ -22,7 +22,7 @@ import { VerifiedLabel } from '../../../shared/components';
 import { useVerificationStatus } from '../../profile/hooks/useVerificationStatus';
 import { LenderReview, PublicLenderProfile, getLenderProfile } from '../../profile/services/lenderProfile';
 import { AvailabilityCalendar } from '../components/AvailabilityCalendar';
-import { BorrowRequestError, createBorrowRequest } from '../../orders/services/ordersService';
+import { BorrowRequestError, createBorrowRequest, getBorrowingLimit } from '../../orders/services/ordersService';
 import { ReportButton } from '../../reports/components/ReportButton';
 import { http, USE_MOCK } from '../../../services/http';
 import { getCurrentUser } from '../../auth/services/authService';
@@ -79,7 +79,7 @@ export default function ItemDetailScreen({ navigation, route }: any) {
           setDetailData(res.data);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -101,9 +101,9 @@ export default function ItemDetailScreen({ navigation, route }: any) {
     : (item.photos?.length
       ? item.photos
       : [
-          item.image ||
-            'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=900',
-        ]);
+        item.image ||
+        'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=900',
+      ]);
   const { width: screenWidth } = useWindowDimensions();
   const [photoIndex, setPhotoIndex] = useState(0);
   // Availability window of this listing (YYYY-MM-DD). Missing = no restriction.
@@ -123,17 +123,17 @@ export default function ItemDetailScreen({ navigation, route }: any) {
   // Lender's max rental length (days), set on the Create Listing form. Missing = no limit.
   const maxDurationDays = parseDurationDays(
     detailData?.max_duration_days ??
-      detailData?.max_duration ??
-      detailData?.max_borrowing_days ??
-      detailData?.max_borrow_days ??
-      detailData?.max_rental_days ??
-      detailData?.max_days ??
-      detailData?.borrowing_limit_days ??
-      detailData?.availability_windows?.[0]?.max_duration_days ??
-      item.maxDurationDays ??
-      item.max_duration_days ??
-      item.max_borrowing_days ??
-      item.duration,
+    detailData?.max_duration ??
+    detailData?.max_borrowing_days ??
+    detailData?.max_borrow_days ??
+    detailData?.max_rental_days ??
+    detailData?.max_days ??
+    detailData?.borrowing_limit_days ??
+    detailData?.availability_windows?.[0]?.max_duration_days ??
+    item.maxDurationDays ??
+    item.max_duration_days ??
+    item.max_borrowing_days ??
+    item.duration,
   );
   // Latest return date allowed for a given check-out date: capped by the lender's max duration and
   // by the next reservation, so a rental can never run across someone else's dates.
@@ -171,17 +171,17 @@ export default function ItemDetailScreen({ navigation, route }: any) {
       active = false;
     };
   }, [lenderId]);
-  
+
   const listingDetailReviews: LenderReview[] = Array.isArray((detailData as any)?.reviews)
     ? (detailData as any).reviews.map((r: any) => ({
-        id: String(r.id),
-        reviewerName: r.reviewer?.full_name || r.reviewer_name || 'Reviewer',
-        reviewerVerified: Boolean(r.reviewer?.is_verified ?? true),
-        rating: Number(r.rating || 5),
-        comment: String(r.comment || ''),
-        itemTitle: r.item_title || title,
-        date: String(r.created_at || '').slice(0, 10),
-      }))
+      id: String(r.id),
+      reviewerName: r.reviewer?.full_name || r.reviewer_name || 'Reviewer',
+      reviewerVerified: Boolean(r.reviewer?.is_verified ?? true),
+      rating: Number(r.rating || 5),
+      comment: String(r.comment || ''),
+      itemTitle: r.item_title || title,
+      date: String(r.created_at || '').slice(0, 10),
+    }))
     : [];
 
   const matchedLenderReviews = (lender?.reviews ?? []).filter((review) => {
@@ -382,12 +382,25 @@ export default function ItemDetailScreen({ navigation, route }: any) {
 
       // Branch on the backend's machine-readable `code` (POST /orders/ -> 400).
       switch (error instanceof BorrowRequestError ? error.code : 'unknown') {
-        case 'borrowing_limit_reached':
-          showRequestError(
-            'Borrowing limit reached',
-            'You can only have 3 active or pending borrow requests at the same time. Please complete, return or cancel one before requesting another item.',
-          );
+        case 'borrowing_limit_reached': {
+          // FE-BUG-5011: Dynamically reflect admin-configured borrowing_limit instead of hardcoding 3.
+          const serverHasDetail =
+            errorMessage &&
+            errorMessage !== 'Something went wrong. Please try again.' &&
+            errorMessage !== 'Please try again.';
+          if (serverHasDetail) {
+            showRequestError('Borrowing limit reached', errorMessage);
+          } else {
+            const configuredLimit =
+              (error instanceof BorrowRequestError ? error.borrowingLimit : undefined) ??
+              (await getBorrowingLimit());
+            showRequestError(
+              'Borrowing limit reached',
+              `You can only have ${configuredLimit} active or pending borrow requests at the same time. Please complete, return or cancel one before requesting another item.`,
+            );
+          }
           break;
+        }
         case 'date_conflict': {
           const range = error instanceof BorrowRequestError ? error.conflictingRange : undefined;
           showRequestError(
@@ -435,8 +448,8 @@ export default function ItemDetailScreen({ navigation, route }: any) {
   };
   return (
     <View style={styles.screen}>
-          <StatusBar barStyle="light-content" />
-      
+      <StatusBar barStyle="light-content" />
+
       <View style={styles.header} />
       <ScrollView
         style={styles.scrollView}
@@ -981,20 +994,20 @@ function CalendarPicker({
             locations={[0, 0.52, 1]}
             style={StyleSheet.absoluteFill}
           />
-         <View style={styles.calendarHeader}>
-  <Text style={styles.modalTitle}>Select Dates</Text>
-  <Pressable
-    style={styles.calendarCloseButton}
-    onPress={onClose}
-    accessibilityLabel="Close calendar"
-  >
-    <Ionicons
-      name="close-circle"
-      size={25}
-      color={colors.textMuted}
-    />
-  </Pressable>
-</View>
+          <View style={styles.calendarHeader}>
+            <Text style={styles.modalTitle}>Select Dates</Text>
+            <Pressable
+              style={styles.calendarCloseButton}
+              onPress={onClose}
+              accessibilityLabel="Close calendar"
+            >
+              <Ionicons
+                name="close-circle"
+                size={25}
+                color={colors.textMuted}
+              />
+            </Pressable>
+          </View>
           <Text style={styles.calendarPreview}>
             {draftDate ? formatDisplayDate(draftDate) : 'Choose a date'}
           </Text>
@@ -1073,7 +1086,7 @@ function CalendarPicker({
             style={[
               styles.calendarContinue,
               (!draftDate || isDisabled(draftDate)) &&
-                styles.calendarContinueDisabled,
+              styles.calendarContinueDisabled,
             ]}
             disabled={!draftDate || isDisabled(draftDate)}
             onPress={() => onSelect(draftDate)}
@@ -1572,20 +1585,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 20,
   },
- calendarHeader: {
-  position: 'relative',
-  width: '100%',
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginBottom: 18,
-  minHeight: 36,
-},
-calendarCloseButton: {
-  position: 'absolute',
-  right: 0,
-  top: '50%',
-  transform: [{ translateY: -12 }],
-},
+  calendarHeader: {
+    position: 'relative',
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+    minHeight: 36,
+  },
+  calendarCloseButton: {
+    position: 'absolute',
+    right: 0,
+    top: '50%',
+    transform: [{ translateY: -12 }],
+  },
   calendarPreview: {
     minHeight: 42,
     backgroundColor: 'rgba(255, 255, 255, 0.48)',

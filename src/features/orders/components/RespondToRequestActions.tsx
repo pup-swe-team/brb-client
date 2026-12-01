@@ -51,28 +51,13 @@ export function RespondToRequestActions({
         disabled={loading}
       />
 
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="Decline"
-            variant="secondary"
-            onPress={() => openConfirmation('decline')}
-            disabled={loading}
-            compact
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="Chat"
-            variant="secondary"
-            onPress={() =>
-              Alert.alert('Chat', 'Chat functionality is not implemented yet.')
-            }
-            disabled={loading}
-            compact
-          />
-        </View>
-      </View>
+      <Button
+        title="Decline Request"
+        variant="secondary"
+        onPress={() => openConfirmation('decline')}
+        loading={loading && decision === 'decline'}
+        disabled={loading}
+      />
 
       <ConfirmModal
         visible={modalVisible}

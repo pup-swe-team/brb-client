@@ -158,19 +158,20 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
       return;
     }
 
+    if (damaged) {
+      // Do not mark the order Disputed yet (FE-BUG-5009): pass the return code to
+      // ReportDamageScreen so confirmReturn + submitDamageReport run together on submission.
+      navigation.navigate('ReportDamage', { orderId, returnCode: enteredCode });
+      return;
+    }
+
     setSubmitting(true);
     setError('');
     try {
-      await confirmReturn(orderId, enteredCode, { damaged });
+      await confirmReturn(orderId, enteredCode, { damaged: false });
       setCompleted(true);
-
-      if (damaged) {
-        // Keep the existing damage-report workflow; prevent this code screen from resubmitting.
-        navigation.navigate('ReportDamage', { orderId });
-      } else {
-        setSuccessVisible(true);
-        redirectTimer.current = setTimeout(leaveScreen, 1600);
-      }
+      setSuccessVisible(true);
+      redirectTimer.current = setTimeout(leaveScreen, 1600);
     } catch (err) {
       if (err instanceof OrderCodeError && err.kind === 'expired') {
         setError('This code has expired. Ask the borrower for a new code.');
@@ -301,7 +302,7 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
                     <View style={styles.warning}>
                       <Ionicons name="warning-outline" size={14} color={colors.warning} />
                       <Text style={styles.warningText}>
-                        The order will be marked Disputed. Next, you&apos;ll add a description, at least 1 photo and 1 video.
+                        Next, you&apos;ll add a description, at least 1 photo and 1 video. The order will only be marked Disputed once you submit the report.
                       </Text>
                     </View>
                   ) : null}

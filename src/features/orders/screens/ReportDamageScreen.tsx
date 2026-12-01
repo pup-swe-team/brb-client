@@ -4,8 +4,8 @@
 
 import React, { useState } from 'react';
 import {
-  Alert,
   Image,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CommonActions } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
 import {
@@ -22,18 +24,51 @@ import {
   TopBar,
 } from '../../../shared/components';
 import { colors, spacing, text, radius } from '../../../theme';
-import { DamageEvidenceFile, submitDamageReport } from '../services/ordersService';
+import {
+  confirmReturn,
+  DamageEvidenceFile,
+  submitDamageReport,
+} from '../services/ordersService';
 
 type EvidenceFile = ImagePicker.ImagePickerAsset;
 
 export default function ReportDamageScreen({ navigation, route }: any) {
-  const { orderId } = route.params as { orderId: string };
+  const insets = useSafeAreaInsets();
+  const { orderId, returnCode } = route.params as {
+    orderId: string;
+    returnCode?: string;
+  };
 
   const [description, setDescription] = useState('');
   const [photo, setPhoto] = useState<EvidenceFile | null>(null);
   const [video, setVideo] = useState<EvidenceFile | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
+
+  const resetToOrderDetail = () => {
+    setSuccessVisible(false);
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: 'MainTabs', params: { screen: 'Profile' } },
+          { name: 'OrderDetail', params: { orderId, role: 'Lender' } },
+        ],
+      }),
+    );
+  };
+
+  const resetToDashboard = () => {
+    setSuccessVisible(false);
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs', params: { screen: 'Profile' } }],
+      }),
+    );
+  };
 
   const selectEvidence = async (type: 'photo' | 'video') => {
     try {
@@ -41,10 +76,10 @@ export default function ReportDamageScreen({ navigation, route }: any) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert(
-          'Permission required',
-          'Please allow gallery access to attach evidence.',
-        );
+        setErrorModal({
+          title: 'Permission Required',
+          message: 'Please allow gallery access to attach evidence.',
+        });
         return;
       }
 
@@ -65,10 +100,10 @@ export default function ReportDamageScreen({ navigation, route }: any) {
 
       setError('');
     } catch {
-      Alert.alert(
-        'Selection failed',
-        'Unable to open your gallery. Please try again.',
-      );
+      setErrorModal({
+        title: 'Selection Failed',
+        message: 'Unable to open your gallery. Please try again.',
+      });
     }
   };
 
@@ -98,15 +133,19 @@ export default function ReportDamageScreen({ navigation, route }: any) {
     setSubmitting(true);
     setError('');
     try {
+      // Only confirm return with damaged=true when actually submitting the report (FE-BUG-5009)
+      if (returnCode) {
+        await confirmReturn(orderId, returnCode, { damaged: true });
+      }
       await submitDamageReport(orderId, description, evidence);
-      // The order stays "Disputed" until an admin resolves the case (intentional).
-      Alert.alert(
-        'Damage report submitted',
-        'Your report and evidence were sent for review. The order stays Disputed until it is resolved.',
-        [{ text: 'OK', onPress: () => navigation.navigate('OrderDetail', { orderId, role: 'Lender' }) }],
-      );
+      setSuccessVisible(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to submit the damage report. Please try again.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit the damage report. Please try again.';
+      setError(msg);
+      setErrorModal({ title: 'Submission Failed', message: msg });
     } finally {
       setSubmitting(false);
     }
@@ -117,7 +156,7 @@ export default function ReportDamageScreen({ navigation, route }: any) {
       <TopBar title="Report Damage" onBack={() => navigation.goBack()} />
 
       <View style={styles.body}>
-        <ScreenContainer scroll>
+        <ScreenContainer scroll edges={[]}>
           <View style={styles.content}>
             <Text style={text.caption}>Order #{orderId}</Text>
 
@@ -246,8 +285,8 @@ export default function ReportDamageScreen({ navigation, route }: any) {
                 color={colors.warning}
               />
               <Text style={styles.noticeText}>
-                This order has been marked Disputed. Submitting this form
-                records the damage report for review.
+                Submitting this form will mark the order as Disputed and send your
+                damage report and evidence for admin review.
               </Text>
             </View>
 
@@ -256,7 +295,12 @@ export default function ReportDamageScreen({ navigation, route }: any) {
         </ScreenContainer>
       </View>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
+        ]}
+      >
         <Button
           title="Submit Damage Report"
           onPress={handleSubmit}
@@ -264,6 +308,56 @@ export default function ReportDamageScreen({ navigation, route }: any) {
           disabled={submitting}
         />
       </View>
+
+      <Modal
+        transparent
+        visible={successVisible}
+        animationType="fade"
+        onRequestClose={resetToOrderDetail}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconSuccess}>
+              <Ionicons name="checkmark-circle" size={34} color={colors.success} />
+            </View>
+            <Text style={styles.modalTitle}>Damage Report Submitted</Text>
+            <Text style={styles.modalMessage}>
+              Your report and evidence were sent for review. The order is now marked Disputed until resolved.
+            </Text>
+            <View style={styles.modalActions}>
+              <Button title="View Order" onPress={resetToOrderDetail} compact />
+              <Button
+                title="Back to Dashboard"
+                variant="secondary"
+                onPress={resetToDashboard}
+                compact
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={errorModal !== null}
+        animationType="fade"
+        onRequestClose={() => setErrorModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconError}>
+              <Ionicons name="alert-circle-outline" size={34} color={colors.error} />
+            </View>
+            <Text style={styles.modalTitle}>{errorModal?.title || 'Error'}</Text>
+            <Text style={styles.modalMessage}>
+              {errorModal?.message || 'Something went wrong. Please try again.'}
+            </Text>
+            <View style={styles.modalActions}>
+              <Button title="OK" onPress={() => setErrorModal(null)} compact />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -364,7 +458,56 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
   footer: {
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
     backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.white,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  modalIconSuccess: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: '#E8F5E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalIconError: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoftPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    ...text.h2,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    ...text.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  modalActions: {
+    width: '100%',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
 });

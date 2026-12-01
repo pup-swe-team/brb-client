@@ -5,7 +5,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -18,8 +17,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, text } from '../../../theme';
-import { Button, ScreenContainer, TopBar } from '../../../shared/components';
+import { Button, TopBar } from '../../../shared/components';
 import { AffiliationBadge } from '../../../shared/components/VerifiedLabel';
 import { extractApiError, USE_MOCK } from '../../../services/http';
 import { getCurrentUser } from '../../auth/services/authService';
@@ -28,9 +28,9 @@ import { ChatMessage } from '../services/chatTypes';
 import {
   blockUser,
   deleteConversation,
+  getBlockStatus,
   getConversation,
   getMessages,
-  isUserBlocked,
   markConversationRead,
   sendMessage,
   startConversation,
@@ -78,6 +78,8 @@ export default function ChatThreadScreen({ navigation, route }: any) {
   const [resolvedRecipientAvatar, setResolvedRecipientAvatar] = useState<string | undefined>(
     initialRecipientAvatar,
   );
+  const insets = useSafeAreaInsets();
+  const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const [canBlock, setCanBlock] = useState(true);
   const [blockDisabledReason, setBlockDisabledReason] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -88,11 +90,20 @@ export default function ChatThreadScreen({ navigation, route }: any) {
   const [blocking, setBlocking] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
+  const [blockedByMe, setBlockedByMe] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
   const [blockModalVisible, setBlockModalVisible] = useState(false);
   const [clearModalVisible, setClearModalVisible] = useState(false);
   const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [errorOverlay, setErrorOverlay] = useState<{ title: string; message: string } | null>(null);
   const hasFocusedOnceRef = useRef(false);
+
+  const showErrorOverlay = (title: string, message: string) => {
+    setBlockModalVisible(false);
+    setClearModalVisible(false);
+    setMenuVisible(false);
+    setErrorOverlay({ title, message });
+  };
 
   useEffect(() => {
     let active = true;
@@ -112,6 +123,7 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         let convId = initialConversationId as string | undefined;
         let targetRecipientId = recipientId as string;
         let startedBlocked = false;
+        let startedBlockedByMe = false;
 
         if (!convId) {
           const started = await startConversation({
@@ -123,6 +135,7 @@ export default function ChatThreadScreen({ navigation, route }: any) {
           });
           convId = started.id;
           startedBlocked = Boolean(started.isBlocked);
+          startedBlockedByMe = Boolean(started.blockedByMe);
           if (!targetRecipientId && started.participantId) {
             targetRecipientId = started.participantId;
           }
@@ -147,11 +160,11 @@ export default function ChatThreadScreen({ navigation, route }: any) {
           }
         }
 
-        const [messageData, blocked, conversationMeta] = await Promise.all([
+        const [messageData, blockStatus, conversationMeta] = await Promise.all([
           getMessages(convId, { markRead: true }),
           targetRecipientId
-            ? isUserBlocked(targetRecipientId)
-            : Promise.resolve(false),
+            ? getBlockStatus(targetRecipientId)
+            : Promise.resolve({ isBlocked: false, blockedByMe: false }),
           initialConversationId
             ? getConversation(convId).catch(() => null)
             : Promise.resolve(null),
@@ -159,7 +172,19 @@ export default function ChatThreadScreen({ navigation, route }: any) {
 
         if (active) {
           setMessages(messageData);
-          setIsBlocked(blocked || startedBlocked || Boolean(conversationMeta?.isBlocked));
+          const resolvedBlockedByMe = Boolean(
+            blockStatus.blockedByMe ||
+              startedBlockedByMe ||
+              conversationMeta?.blockedByMe,
+          );
+          const resolvedBlocked = Boolean(
+            blockStatus.isBlocked ||
+              startedBlocked ||
+              conversationMeta?.isBlocked ||
+              resolvedBlockedByMe,
+          );
+          setIsBlocked(resolvedBlocked);
+          setBlockedByMe(resolvedBlockedByMe);
           if (conversationMeta?.participantName) {
             setResolvedRecipientName(conversationMeta.participantName);
           }
@@ -220,9 +245,15 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         previous.some((m) => m.id === sent.id) ? previous : [...previous, sent],
       );
       setInputText('');
+      requestAnimationFrame(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      });
     } catch (error) {
       console.warn('[ChatThread] Failed to send message:', error);
-      Alert.alert('Message not sent', 'Please try again.');
+      showErrorOverlay(
+        'Message Not Sent',
+        extractApiError(error) || 'Please try again.',
+      );
     } finally {
       setSending(false);
     }
@@ -236,27 +267,35 @@ export default function ChatThreadScreen({ navigation, route }: any) {
     try {
       await blockUser(resolvedRecipientId);
       setIsBlocked(true);
+      setBlockedByMe(true);
       setBlockModalVisible(false);
     } catch (error) {
       console.warn('[ChatThread] Failed to block user:', error);
-      Alert.alert('Unable to block user', extractApiError(error) || 'Please try again.');
+      showErrorOverlay(
+        'Unable to Block User',
+        extractApiError(error) || 'Please try again.',
+      );
     } finally {
       setBlocking(false);
     }
   };
 
   const handleUnblock = async () => {
-    if (!resolvedRecipientId || blocking) return;
+    if (!resolvedRecipientId || blocking || !blockedByMe) return;
 
     setBlocking(true);
 
     try {
       await unblockUser(resolvedRecipientId);
       setIsBlocked(false);
+      setBlockedByMe(false);
       setMenuVisible(false);
     } catch (error) {
       console.warn('[ChatThread] Failed to unblock user:', error);
-      Alert.alert('Unable to unblock user', 'Please try again.');
+      showErrorOverlay(
+        'Unable to Unblock User',
+        extractApiError(error) || 'Please try again.',
+      );
     } finally {
       setBlocking(false);
     }
@@ -273,13 +312,15 @@ export default function ChatThreadScreen({ navigation, route }: any) {
     }
 
     if (action === 'unblock') {
-      handleUnblock();
+      if (blockedByMe) {
+        handleUnblock();
+      }
       return;
     }
 
     if (action === 'profile') {
       if (!resolvedRecipientId) {
-        Alert.alert('Profile unavailable', 'User details are still loading.');
+        showErrorOverlay('Profile Unavailable', 'User details are still loading.');
         return;
       }
       navigation.navigate('LenderProfile', {
@@ -300,7 +341,7 @@ export default function ChatThreadScreen({ navigation, route }: any) {
 
     if (action === 'report') {
       if (!resolvedRecipientId) {
-        Alert.alert('Report unavailable', 'User details are still loading.');
+        showErrorOverlay('Report Unavailable', 'User details are still loading.');
         return;
       }
       setReportModalVisible(true);
@@ -336,8 +377,8 @@ export default function ChatThreadScreen({ navigation, route }: any) {
       navigation.goBack();
     } catch (error) {
       console.warn('[ChatThread] Failed to clear chat history:', error);
-      Alert.alert(
-        'Unable to clear chat',
+      showErrorOverlay(
+        'Unable to Clear Chat',
         extractApiError(error) || 'Please try again.',
       );
     } finally {
@@ -390,7 +431,7 @@ export default function ChatThreadScreen({ navigation, route }: any) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <TopBar
         title={resolvedRecipientName}
@@ -468,33 +509,35 @@ export default function ChatThreadScreen({ navigation, route }: any) {
               <Text style={styles.menuText}>Report User</Text>
             </Pressable>
 
-            <Pressable
-              style={[
-                styles.menuItem,
-                !isBlocked && !canBlock && styles.menuItemDisabled,
-              ]}
-              onPress={() => handleMenuAction(isBlocked ? 'unblock' : 'block')}
-              disabled={blocking || (!isBlocked && !canBlock)}
-            >
-              <Ionicons
-                name={isBlocked ? 'lock-open-outline' : 'ban-outline'}
-                size={16}
-                color={!isBlocked && !canBlock ? colors.textMuted : colors.error}
-              />
-              <Text
+            {!isBlocked || blockedByMe ? (
+              <Pressable
                 style={[
-                  styles.blockMenuText,
-                  !isBlocked && !canBlock && styles.menuTextMuted,
+                  styles.menuItem,
+                  !isBlocked && !canBlock && styles.menuItemDisabled,
                 ]}
+                onPress={() => handleMenuAction(blockedByMe ? 'unblock' : 'block')}
+                disabled={blocking || (!isBlocked && !canBlock)}
               >
-                {isBlocked ? 'Unblock User' : 'Block User'}
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={!isBlocked && !canBlock ? colors.textMuted : colors.error}
-              />
-            </Pressable>
+                <Ionicons
+                  name={blockedByMe ? 'lock-open-outline' : 'ban-outline'}
+                  size={16}
+                  color={!isBlocked && !canBlock ? colors.textMuted : colors.error}
+                />
+                <Text
+                  style={[
+                    styles.blockMenuText,
+                    !isBlocked && !canBlock && styles.menuTextMuted,
+                  ]}
+                >
+                  {blockedByMe ? 'Unblock User' : 'Block User'}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color={!isBlocked && !canBlock ? colors.textMuted : colors.error}
+                />
+              </Pressable>
+            ) : null}
             {!isBlocked && !canBlock && blockDisabledReason ? (
               <Text style={styles.blockDisabledHint}>{blockDisabledReason}</Text>
             ) : null}
@@ -502,79 +545,101 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         </>
       ) : null}
 
-      <ScreenContainer>
-        <View style={styles.content}>
-          {listingTitle ? (
-            <View style={styles.listingCard}>
-              <View style={styles.listingIcon}>
-                <Ionicons
-                  name="pricetag-outline"
-                  size={20}
-                  color={colors.primary}
-                />
-              </View>
-
-              <View style={styles.listingInfo}>
-                <Text style={styles.listingLabel}>Conversation about</Text>
-                <Text style={styles.listingTitle} numberOfLines={1}>
-                  {listingTitle}
-                </Text>
-              </View>
-            </View>
-          ) : null}
-
-          {isBlocked ? (
-            <View style={styles.blockedBanner}>
+      <View style={styles.content}>
+        {listingTitle ? (
+          <View style={styles.listingCard}>
+            <View style={styles.listingIcon}>
               <Ionicons
-                name="ban-outline"
-                size={18}
-                color={colors.error}
+                name="pricetag-outline"
+                size={20}
+                color={colors.primary}
               />
+            </View>
 
-              <Text style={styles.blockedText}>
-                You have blocked this user.
+            <View style={styles.listingInfo}>
+              <Text style={styles.listingLabel}>Conversation about</Text>
+              <Text style={styles.listingTitle} numberOfLines={1}>
+                {listingTitle}
               </Text>
+            </View>
+          </View>
+        ) : null}
 
+        {isBlocked ? (
+          <View
+            style={[
+              styles.blockedBanner,
+              !blockedByMe && { marginBottom: Math.max(insets.bottom, spacing.sm) },
+            ]}
+          >
+            <Ionicons
+              name="ban-outline"
+              size={18}
+              color={colors.error}
+            />
+
+            <Text style={styles.blockedText}>
+              {blockedByMe
+                ? 'You have blocked this user.'
+                : 'You have been blocked by this user.'}
+            </Text>
+
+            {blockedByMe ? (
               <Pressable onPress={handleUnblock} disabled={blocking}>
                 <Text style={styles.unblockText}>
                   {blocking ? 'Please wait...' : 'Unblock'}
                 </Text>
               </Pressable>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
+        ) : null}
 
-          {loading ? (
-            <ActivityIndicator
-              color={colors.primary}
-              style={styles.loader}
-            />
-          ) : (
-            <FlatList
-              data={messages}
-              keyExtractor={(item) => item.id}
-              renderItem={renderMessage}
-              contentContainerStyle={styles.messageList}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={
-                <View style={styles.emptyMessages}>
-                  <Ionicons
-                    name="chatbubble-ellipses-outline"
-                    size={32}
-                    color={colors.textMuted}
-                  />
-                  <Text style={styles.emptyText}>
-                    Start your conversation
-                  </Text>
-                </View>
+        {loading ? (
+          <ActivityIndicator
+            color={colors.primary}
+            style={styles.loader}
+          />
+        ) : (
+          <FlatList
+            ref={flatListRef}
+            style={styles.flatList}
+            data={messages}
+            keyExtractor={(item) => item.id}
+            renderItem={renderMessage}
+            contentContainerStyle={[
+              styles.messageList,
+              isBlocked && { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={() => {
+              if (messages.length > 0) {
+                flatListRef.current?.scrollToEnd({ animated: false });
               }
-            />
-          )}
-        </View>
-      </ScreenContainer>
+            }}
+            ListEmptyComponent={
+              <View style={styles.emptyMessages}>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={32}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.emptyText}>
+                  Start your conversation
+                </Text>
+              </View>
+            }
+          />
+        )}
+      </View>
 
       {!isBlocked ? (
-        <View style={styles.composer}>
+        <View
+          style={[
+            styles.composer,
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
           {!inputText.trim() ? (
             <View style={styles.quickReplies}>
               {QUICK_REPLIES.map((reply) => (
@@ -636,7 +701,9 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         visible={clearModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => !clearing && setClearModalVisible(false)}
+        onRequestClose={() => {
+          if (!clearing) setClearModalVisible(false);
+        }}
       >
         <View style={styles.clearOverlay}>
           <View style={styles.clearModalCard}>
@@ -686,6 +753,41 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         targetId={resolvedRecipientId}
         onClose={() => setReportModalVisible(false)}
       />
+
+      <Modal
+        visible={errorOverlay !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setErrorOverlay(null)}
+      >
+        <View style={styles.clearOverlay}>
+          <View style={styles.clearModalCard}>
+            <View style={styles.errorIconCircle}>
+              <Ionicons
+                name="alert-circle-outline"
+                size={spacing.xl}
+                color={colors.error}
+              />
+            </View>
+
+            <Text style={styles.clearModalTitle}>
+              {errorOverlay?.title || 'Action Failed'}
+            </Text>
+
+            <Text style={styles.clearModalMessage}>
+              {errorOverlay?.message || 'Something went wrong. Please try again.'}
+            </Text>
+
+            <View style={styles.errorActionWrap}>
+              <Button
+                title="OK"
+                onPress={() => setErrorOverlay(null)}
+                compact
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -696,6 +798,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    flex: 1,
+    paddingHorizontal: spacing.md,
+  },
+  flatList: {
     flex: 1,
   },
   menuBackdrop: {
@@ -968,5 +1074,17 @@ const styles = StyleSheet.create({
   },
   clearModalButtonWrap: {
     flex: 1,
+  },
+  errorIconCircle: {
+    width: spacing.xxxl + spacing.lg,
+    height: spacing.xxxl + spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoftPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorActionWrap: {
+    width: '100%',
+    marginTop: spacing.xs,
   },
 });

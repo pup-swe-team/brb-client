@@ -6,7 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
@@ -15,7 +17,7 @@ import {
   ScreenContainer,
   TopBar,
 } from '../../../shared/components';
-import { colors, spacing, text } from '../../../theme';
+import { colors, radius, spacing, text } from '../../../theme';
 import type { Order } from '../../../shared/types';
 import { getCurrentUser } from '../../auth/services/authService';
 import {
@@ -31,6 +33,7 @@ import { formatLockoutTime, useCodeLockout } from '../hooks/useCodeLockout';
 type Mode = 'show' | 'enter';
 
 export default function HandoverCodeScreen({ navigation, route }: any) {
+  const insets = useSafeAreaInsets();
   const { orderId, mode: routeMode = 'enter' } = (route?.params || {}) as {
     orderId: string;
     mode?: Mode;
@@ -44,6 +47,7 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
   const [expiresAt, setExpiresAt] = useState('');
   const [remaining, setRemaining] = useState(0);
   const [error, setError] = useState('');
+  const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   // Lockout comes from the server (GET /codes/verify-handover/?order_id=) so it survives
@@ -139,7 +143,9 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
       setExpiresAt(result.expiresAt);
       setEnteredCode('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate a new code.');
+      const msg = err instanceof Error ? err.message : 'Unable to generate a new code.';
+      setError(msg);
+      setErrorModal({ title: 'Code Generation Failed', message: msg });
     } finally {
       setLoading(false);
     }
@@ -162,13 +168,17 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
       redirectTimer.current = setTimeout(leaveScreen, 1600);
     } catch (err) {
       if (err instanceof OrderCodeError && err.kind === 'expired') {
-        setError('This code has expired. Ask the lender for a new code.');
+        const msg = 'This code has expired. Ask the lender for a new code.';
+        setError(msg);
+        setErrorModal({ title: 'Code Expired', message: msg });
       } else if (err instanceof OrderCodeError && err.kind === 'locked') {
         lockout.applyError(err);
         setEnteredCode('');
         setError('');
       } else if (err instanceof OrderCodeError && err.kind === 'used') {
-        setError('This code has already been used. Request a new code.');
+        const msg = 'This code has already been used. Request a new code.';
+        setError(msg);
+        setErrorModal({ title: 'Code Already Used', message: msg });
       } else if (err instanceof OrderCodeError && err.kind === 'incorrect') {
         const left = lockout.registerIncorrect(err);
         if (left <= 0) {
@@ -180,7 +190,9 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
           setError(`Incorrect code. ${left} attempt(s) remaining.`);
         }
       } else {
-        setError(err instanceof Error ? err.message : 'Unable to confirm the handover. Please try again.');
+        const msg = err instanceof Error ? err.message : 'Unable to confirm the handover. Please try again.';
+        setError(msg);
+        setErrorModal({ title: 'Verification Failed', message: msg });
       }
     } finally {
       setSubmitting(false);
@@ -195,7 +207,7 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
       <TopBar title="Handover Code" onBack={leaveScreen} />
 
       <View style={styles.body}>
-        <ScreenContainer scroll>
+        <ScreenContainer scroll edges={[]}>
           {loading ? (
             <ActivityIndicator color={colors.primary} style={styles.loader} />
           ) : !order ? (
@@ -305,7 +317,12 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
         </ScreenContainer>
       </View>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md },
+        ]}
+      >
         {mode === 'show' ? (
           <>
             <Button
@@ -314,10 +331,13 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
               onPress={requestNewCode}
               disabled={loading || submitting || completed}
               loading={loading}
+              compact
             />
-            <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={loading} />
+            <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={loading} compact />
           </>
-        ) : null}
+        ) : (
+          <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={submitting} compact />
+        )}
       </View>
 
       <Modal transparent visible={successVisible} animationType="fade" onRequestClose={leaveScreen}>
@@ -326,6 +346,28 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
             <Text style={styles.successTitle}>Pickup confirmed</Text>
             <Text style={styles.successMessage}>The order is now active.</Text>
             <Button title="Done" onPress={leaveScreen} />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={errorModal !== null}
+        animationType="fade"
+        onRequestClose={() => setErrorModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.errorCard}>
+            <View style={styles.errorIconCircle}>
+              <Ionicons name="alert-circle-outline" size={32} color={colors.error} />
+            </View>
+            <Text style={styles.successTitle}>{errorModal?.title || 'Error'}</Text>
+            <Text style={styles.successMessage}>
+              {errorModal?.message || 'Something went wrong. Please try again.'}
+            </Text>
+            <View style={styles.errorActionWrap}>
+              <Button title="OK" onPress={() => setErrorModal(null)} compact />
+            </View>
           </View>
         </View>
       </Modal>
@@ -385,9 +427,19 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  footer: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.sm, backgroundColor: colors.white },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
-  successCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: 14, padding: spacing.lg, gap: spacing.md },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modalBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
+  successCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  errorCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, alignItems: 'center', gap: spacing.md },
+  errorIconCircle: { width: 54, height: 54, borderRadius: radius.pill, backgroundColor: colors.primarySoftPressed, alignItems: 'center', justifyContent: 'center' },
+  errorActionWrap: { width: '100%', marginTop: spacing.xs },
   successTitle: { ...text.h2, textAlign: 'center' },
   successMessage: { ...text.body, color: colors.textSecondary, textAlign: 'center' },
 });

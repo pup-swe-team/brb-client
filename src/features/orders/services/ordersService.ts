@@ -253,8 +253,55 @@ async function getDashboardOrders(role: OrderRole): Promise<Order[]> {
    (FE-BUG-3007), so the UI only reads `status`; no client-side timestamp checks.
 ========================================================= */
 
-// Max number of active or pending borrow requests a borrower may hold at once.
+// Default fallback max number of active or pending borrow requests when backend config is unavailable.
 export const BORROWING_LIMIT = 3;
+
+function parsePositiveLimit(raw: unknown): number | undefined {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+}
+
+// Fetch admin-configured borrowing_limit dynamically (FE-BUG-5011).
+export async function getBorrowingLimit(): Promise<number> {
+  if (USE_MOCK) return BORROWING_LIMIT;
+
+  const extractLimit = (data: any): number | undefined => {
+    if (!data || typeof data !== 'object') return undefined;
+    return (
+      parsePositiveLimit(data.borrowing_limit) ??
+      parsePositiveLimit(data.max_borrowing_limit) ??
+      parsePositiveLimit(data.borrow_limit) ??
+      parsePositiveLimit(data.max_active_borrows) ??
+      parsePositiveLimit(data.limit) ??
+      parsePositiveLimit(data.config?.borrowing_limit) ??
+      parsePositiveLimit(data.system_config?.borrowing_limit) ??
+      parsePositiveLimit(data.borrowing?.limit)
+    );
+  };
+
+  // 1. Primary: borrower dashboard payload often includes borrowing_limit
+  try {
+    const { data } = await http.get<any>('/users/me/borrower-dashboard/');
+    const found = extractLimit(data);
+    if (found) return found;
+  } catch {
+    // Fall through to system config endpoints
+  }
+
+  // 2. Fallback: public/authenticated system config endpoints
+  const configPaths = ['/config/', '/system-config/', '/settings/borrowing-limit/', '/auth/me/'];
+  for (const path of configPaths) {
+    try {
+      const { data } = await http.get<any>(path);
+      const found = extractLimit(data);
+      if (found) return found;
+    } catch {
+      // Try next endpoint
+    }
+  }
+
+  return BORROWING_LIMIT;
+}
 
 // All of the signed-in user's orders; pass a role to get only one side.
 export async function getMyOrders(role?: OrderRole): Promise<Order[]> {
@@ -311,16 +358,19 @@ export type BorrowRequestErrorCode =
 export class BorrowRequestError extends Error {
   code: BorrowRequestErrorCode;
   conflictingRange?: { startDate: string; endDate: string };
+  borrowingLimit?: number;
 
   constructor(
     code: BorrowRequestErrorCode,
     message: string,
     conflictingRange?: { startDate: string; endDate: string },
+    borrowingLimit?: number,
   ) {
     super(message);
     this.name = 'BorrowRequestError';
     this.code = code;
     this.conflictingRange = conflictingRange;
+    this.borrowingLimit = borrowingLimit;
     Object.setPrototypeOf(this, BorrowRequestError.prototype);
   }
 }
@@ -397,7 +447,12 @@ export async function createBorrowRequest(
         ? { startDate: String(range.start_date), endDate: String(range.end_date) }
         : undefined;
 
-    throw new BorrowRequestError(code, detail, conflictingRange);
+    const borrowingLimit =
+      parsePositiveLimit(response.borrowing_limit) ??
+      parsePositiveLimit(response.limit) ??
+      parsePositiveLimit(response.max_limit);
+
+    throw new BorrowRequestError(code, detail, conflictingRange, borrowingLimit);
   }
 }
 

@@ -199,3 +199,80 @@ All endpoints below are relative to `EXPO_PUBLIC_API_URL` (e.g. `http://localhos
   3. Include `reviewer` (`id`, `full_name`, `is_verified`), `reviewee_id` (or `target_user_id`), `target_role` (`"borrower"` | `"lender"`), `order_id`, `listing_title`, `rating`, `comment`, and `created_at` on every review object.
   4. In **`GET /users/me/borrower-dashboard/`**, include `reviews_received` containing only reviews received by the user as a borrower.
   5. In **`GET /orders/{id}/review/`**, if both parties can review an order, return an array of reviews (with `reviewer_id` and `target_role`) or `{ my_review, counterpart_review }` so both "Your Review" on `OrderDetailScreen` and "Reviews Received" on the dashboards can distinguish who wrote each review.
+
+---
+
+## 3. Sprint 5 QA Bug Fixes (`FE-BUG-5003` – `FE-BUG-5012`)
+
+### **FE-BUG-5003: Bottom Navigation Bar Unread Chat Badge**
+- **What Frontend Did:**
+  - Added an unread badge to the **Chat** tab in the bottom navigation bar (`MainTabs` in `src/navigation/index.tsx`) powered by `getUnreadChatCount()` (summing `unread_count` from `GET /chats/`).
+  - Automatically refreshes on tab focus, app foreground, 15s polling, and whenever a conversation is marked read.
+- **What Backend Needs to Ensure:**
+  1. `GET /chats/` returns an accurate `unread_count` integer per conversation for the authenticated user (counting only unseen messages sent by the counterparty).
+  2. `GET /chats/{id}/messages/?mark_read=true` and `POST /chats/{id}/read/` both immediately reset `unread_count` to `0` for the authenticated user.
+
+---
+
+### **FE-BUG-5004: Blocker vs. Blocked User Prompt & Unblock Button**
+- **What Frontend Did:**
+  - Replaced single-boolean `isUserBlocked` with `getBlockStatus(userId)` returning `{ isBlocked, blockedByMe }`.
+  - Blocker (`blockedByMe: true`) sees `"You have blocked this user."` with **Unblock** (and **Unblock User** in the header menu).
+  - Blocked recipient (`isBlocked: true, blockedByMe: false`) sees `"You have been blocked by this user."` with **no Unblock button** and no Unblock menu action.
+- **What Backend Needs to Ensure:**
+  1. On **`GET /users/{userId}/block/`**, **`GET /chats/`**, and **`GET /chats/{id}/`**, accurately distinguish who initiated the block:
+     - For the **blocker**:
+       ```json
+       { "is_blocked": true, "blocked_by_me": true, "blocked_by_other": false }
+       ```
+     - For the **blocked recipient**:
+       ```json
+       { "is_blocked": true, "blocked_by_me": false, "blocked_by_other": true }
+       ```
+  2. Continue rejecting `POST /users/{userId}/unblock/` with HTTP `403` if the requesting user is not the blocker, and rejecting `POST /chats/{id}/messages/` with HTTP `403` for both directions while blocked.
+
+---
+
+### **FE-BUG-5006 & FE-BUG-5009: Lender Profile `Returned` & `Disputed` Orders + Non-Premature Dispute Tagging**
+- **What Frontend Did:**
+  - Updated `LenderDashboard.tsx` so `pastOrders` includes `'Returned'`, `'Disputed'`, and `'Expired'` (matching Borrower Dashboard) so admin-updated `Returned` orders and `Disputed` cases appear under Past Orders on both Android and iOS.
+  - Updated `ReturnCodeScreen.tsx` and `ReportDamageScreen.tsx` so flagging damage no longer calls `POST /codes/verify-return/` before the lender fills out the damage report. Instead, `ReturnCodeScreen` passes `returnCode` to `ReportDamageScreen`, which calls `POST /codes/verify-return/` (`flagged: true`) followed immediately by `POST /orders/{id}/damage-report/` only when the lender submits the form.
+- **What Backend Needs to Ensure:**
+  1. `GET /orders/?role=lender` and `GET /users/me/lender-dashboard/` must include orders in `returned`, `disputed`, and `expired` statuses (with `status` reflecting admin overrides such as `returned`).
+  2. Keep `POST /codes/verify-return/` (`{ order_id, code, flagged: true }`) and `POST /orders/{id}/damage-report/` working cleanly when invoked back-to-back on damage-report submission.
+  3. Ensure the return code stays valid long enough for the lender to attach photo/video evidence on `ReportDamageScreen` before submitting (the existing 3-hour expiry window is sufficient).
+
+---
+
+### **FE-BUG-5011: Dynamic Admin-Configured `borrowing_limit`**
+- **What Frontend Did:**
+  - Added `getBorrowingLimit()` in `ordersService.ts`, which reads the configured limit dynamically instead of hardcoding `3`.
+  - Updated `ProfileScreen.tsx` (Borrower Dashboard progress bar) to fetch and display `Borrowing X of {borrowingLimit} items` on focus.
+  - Updated `ItemDetailScreen.tsx` (`borrowing_limit_reached` error modal) to display the backend's `detail` message directly (or interpolate `borrowing_limit` from the 400 response / `getBorrowingLimit()`).
+- **What Backend Needs to Implement / Align:**
+  1. **Expose `borrowing_limit`** (integer, e.g. `5`) in **`GET /users/me/borrower-dashboard/`** (preferred — frontend checks this first):
+     ```json
+     {
+       "borrowing_limit": 5,
+       "active_borrows": [...],
+       "pending_requests": [...]
+     }
+     ```
+     *(Alternatively, exposing `borrowing_limit` on `GET /config/`, `GET /system-config/`, `GET /settings/borrowing-limit/`, or `GET /auth/me/` is also supported by the client.)*
+  2. In **`POST /orders/`**, when the borrower exceeds the admin-configured limit, return HTTP `400` with both `borrowing_limit` and a dynamic `detail` string:
+     ```json
+     {
+       "code": "borrowing_limit_reached",
+       "borrowing_limit": 5,
+       "detail": "You can only have 5 active or pending borrow requests at the same time. Please complete, return or cancel one before requesting another item."
+     }
+     ```
+
+---
+
+### **Frontend-Only QA Fixes (No Backend Changes Needed)**
+- **FE-BUG-5005**: Clean stack reset (`CommonActions.reset`) after submitting damage reports / dispute responses so users return cleanly to Dashboard or Order Details without dead-end back loops.
+- **FE-BUG-5007**: Fixed Android `FlatList` scroll cut-off and added `useSafeAreaInsets().bottom` padding to the chat composer.
+- **FE-BUG-5008**: Replaced unstyled `Alert.alert` dialogs on `ChatThreadScreen` with centered, design-system-styled error modals.
+- **FE-BUG-5010**: Added `useSafeAreaInsets().bottom` footer padding and styled centered error modals to `HandoverCodeScreen` and `DisputeResponseScreen`.
+- **FE-BUG-5012**: Removed the duplicate non-functional Chat button from `RespondToRequestActions` and hid the irrelevant Cancel Order button from Lender POV during the `Requested` confirmation stage.

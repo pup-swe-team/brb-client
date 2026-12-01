@@ -52,7 +52,7 @@ export type RootStackParamList = {
   OrderDetail: { orderId: string; role?: 'Borrower' | 'Lender' };
   HandoverCode: { orderId: string; mode: 'show' | 'enter' };
   ReturnCode: { orderId: string; mode: 'show' | 'enter' };
-  ReportDamage: { orderId: string };
+  ReportDamage: { orderId: string; returnCode?: string };
   AdminCase: { caseId: string };
 
   // Sprint 4

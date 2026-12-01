@@ -1,5 +1,5 @@
-import React from 'react';
-import { Text } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Text } from 'react-native';
 import * as Linking from 'expo-linking';
 
 import {
@@ -62,6 +62,10 @@ import ReviewFormScreen from '../features/reviews/screens/ReviewFormScreen';
 
 import ChatListScreen from '../features/chat/screens/ChatListScreen';
 import ChatThreadScreen from '../features/chat/screens/ChatThreadScreen';
+import {
+  getUnreadChatCount,
+  onChatUnreadChanged,
+} from '../features/chat/services/chatService';
 import DisputeResponseScreen from '../features/orders/screens/DisputeResponseScreen';
 
 
@@ -144,6 +148,27 @@ function StubScreen({
 
 function MainTabs() {
   const insets = useSafeAreaInsets();
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  const refreshUnreadChats = useCallback(() => {
+    getUnreadChatCount()
+      .then(setUnreadChatCount)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshUnreadChats();
+    const unsubscribe = onChatUnreadChanged(refreshUnreadChats);
+    const interval = setInterval(refreshUnreadChats, 15000);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshUnreadChats();
+    });
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+      appStateSub.remove();
+    };
+  }, [refreshUnreadChats]);
 
   // Pad the bar by the real bottom inset so the system navigation never
   // covers it. A fixed height ignores the inset.
@@ -151,6 +176,9 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      screenListeners={{
+        focus: refreshUnreadChats,
+      }}
       screenOptions={({ route }) => ({
         headerShown: false,
 
@@ -278,6 +306,18 @@ function MainTabs() {
         component={ChatListScreen}
         options={{
           title: 'Chat',
+          tabBarBadge:
+            unreadChatCount > 0
+              ? unreadChatCount > 99
+                ? '99+'
+                : unreadChatCount
+              : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.primary,
+            color: colors.white,
+            fontSize: 10,
+            fontWeight: '700',
+          },
         }}
       />
 

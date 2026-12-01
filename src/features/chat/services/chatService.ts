@@ -14,6 +14,34 @@ import {
   mockMessages,
 } from './mockChats';
 
+const unreadListeners = new Set<() => void>();
+
+export function onChatUnreadChanged(listener: () => void): () => void {
+  unreadListeners.add(listener);
+  return () => {
+    unreadListeners.delete(listener);
+  };
+}
+
+function notifyChatUnreadChanged() {
+  unreadListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+export async function getUnreadChatCount(): Promise<number> {
+  try {
+    const list = await getConversations();
+    return list.reduce((sum, conv) => sum + Math.max(0, Number(conv.unreadCount || 0)), 0);
+  } catch {
+    return 0;
+  }
+}
+
 function mapConversation(
   item: any,
   fallbacks?: {
@@ -125,6 +153,7 @@ export async function getMessages(
       if (conversation) {
         conversation.unreadCount = 0;
       }
+      notifyChatUnreadChanged();
     }
     return [...(mockMessages[conversationId] || [])];
   }
@@ -133,6 +162,9 @@ export async function getMessages(
     `/chats/${conversationId}/messages/`,
     options?.markRead ? { params: { mark_read: 'true' } } : undefined,
   );
+  if (options?.markRead) {
+    notifyChatUnreadChanged();
+  }
 
   const list = Array.isArray(data) ? data : data?.results || [];
 
@@ -271,19 +303,42 @@ export async function startConversation(
   });
 }
 
-// Check whether a user is blocked.
-export async function isUserBlocked(userId: string): Promise<boolean> {
+export interface BlockStatus {
+  isBlocked: boolean;
+  blockedByMe: boolean;
+}
+
+// Check block status between the current user and another user (FE-BUG-5004).
+export async function getBlockStatus(userId: string): Promise<BlockStatus> {
   if (USE_MOCK) {
-    return mockBlockedUserIds.includes(userId);
+    const blockedByMe = mockBlockedUserIds.includes(userId);
+    const conv = mockConversations.find((c) => c.participantId === userId);
+    return {
+      isBlocked: blockedByMe || Boolean(conv?.isBlocked),
+      blockedByMe,
+    };
   }
 
   try {
     const { data } = await http.get(`/users/${userId}/block/`);
-    return Boolean(data.is_blocked || data.blocked_by_me);
+    const blockedByMe = Boolean(
+      data?.blocked_by_me ?? data?.is_blocked_by_me ?? false,
+    );
+    const blockedByOther = Boolean(
+      data?.blocked_by_other ?? data?.blocked_by_them ?? data?.blocked_me ?? false,
+    );
+    const isBlocked = Boolean(data?.is_blocked) || blockedByMe || blockedByOther;
+    return { isBlocked, blockedByMe };
   } catch (error) {
     console.warn('[chatService] Failed to check block status:', error);
-    return false;
+    return { isBlocked: false, blockedByMe: false };
   }
+}
+
+// Check whether a user is blocked.
+export async function isUserBlocked(userId: string): Promise<boolean> {
+  const status = await getBlockStatus(userId);
+  return status.isBlocked;
 }
 
 // Block a user.
@@ -349,11 +404,13 @@ export async function markConversationRead(
       conversation.unreadCount = 0;
     }
 
+    notifyChatUnreadChanged();
     return;
   }
 
   try {
     await http.post(`/chats/${conversationId}/read/`);
+    notifyChatUnreadChanged();
   } catch {
     // Marking as read is non-blocking.
   }

@@ -88,7 +88,8 @@ export default function OrderDetailScreen({ navigation, route }: any) {
   const showRespond = status === 'Requested' && role === 'Lender';
   const showHandover = status === 'Confirmed';
   const showReturn = status === 'Active' || status === 'Overdue';
-  const showCancel = status === 'Requested' || status === 'Confirmed';
+  // FE-BUG-5012: Lender only needs Accept/Decline during Requested (confirmation) stage, not Cancel Order.
+  const showCancel = status === 'Confirmed' || (status === 'Requested' && role === 'Borrower');
   const showReview = status === 'Completed'; // CP-601 (Izzy)
   // CP-202: Chat is offered while the order is in progress (HTML 24, 25, 29, 31, 37, 39, 64).
   const showChat =

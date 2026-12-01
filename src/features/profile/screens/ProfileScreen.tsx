@@ -30,7 +30,7 @@ import { LenderDashboard } from '../../dashboard/components/LenderDashboard';
 import { ReviewsSection } from '../../reviews/components/ReviewsSection';
 import { RecentNotificationsPanel } from '../../dashboard/components/RecentNotificationsPanel';
 import { OverdueIndicator } from '../../dashboard/components/OverdueIndicator';
-import { BORROWING_LIMIT, getMyOrders } from '../../orders/services/ordersService';
+import { BORROWING_LIMIT, getBorrowingLimit, getMyOrders } from '../../orders/services/ordersService';
 import { applyForLenderRole, getLenderRoleStatus } from '../services/lenderRoleService';
 
 // CP-201: Borrower dashboard sections, in display order (HTML 20).
@@ -324,14 +324,32 @@ export default function ProfileScreen({ navigation, route }: any) {
     verificationStatus === 'Unverified' ||
     verificationStatus === 'Rejected';
 
-  // Backend limit (error code borrowing_limit_reached): max 3 ACTIVE OR PENDING borrow requests,
-  // i.e. Requested, Confirmed, Active and Overdue orders all count.
+  const [borrowingLimit, setBorrowingLimit] = useState<number>(BORROWING_LIMIT);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getBorrowingLimit()
+        .then((limit) => {
+          if (active && Number.isFinite(limit) && limit > 0) {
+            setBorrowingLimit(limit);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  // Backend limit (error code borrowing_limit_reached): dynamic admin-configured borrowing_limit.
+  // Requested, Confirmed, Active and Overdue orders all count.
   const COUNTED_STATUSES = ['Requested', 'Confirmed', 'Active', 'Overdue'];
   const borrowingCount = (orders ?? []).filter(
     (order) => COUNTED_STATUSES.includes(order.status),
   ).length;
-  const atLimit = borrowingCount >= BORROWING_LIMIT;
-  const fillPercent = Math.min(100, (borrowingCount / BORROWING_LIMIT) * 100);
+  const atLimit = borrowingCount >= borrowingLimit;
+  const fillPercent = Math.min(100, (borrowingCount / borrowingLimit) * 100);
 
   return (
     // Full-bleed screen: the header handles the top inset and the tab bar
@@ -567,7 +585,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                 <View style={styles.progressCard}>
                   <View style={styles.progressHeader}>
                     <Text style={styles.progressTitle}>
-                      Borrowing {borrowingCount} of {BORROWING_LIMIT} items
+                      Borrowing {borrowingCount} of {borrowingLimit} items
                     </Text>
 
                     <Text style={styles.progressLabel}>

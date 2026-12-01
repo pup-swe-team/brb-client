@@ -139,7 +139,15 @@ export function LenderDashboard({ navigation }: { navigation: any }) {
   const lateOrders = orders.filter((o) => isLate(o.status));
   const confirmedOrders = orders.filter((o) => o.status === 'Confirmed');
   const activeOrders = orders.filter((o) => o.status === 'Active');
-  const pastOrders = orders.filter((o) => o.status === 'Completed' || o.status === 'Cancelled' || o.status === 'Declined');
+  const pastOrders = orders.filter(
+    (o) =>
+      o.status === 'Completed' ||
+      o.status === 'Returned' ||
+      o.status === 'Disputed' ||
+      o.status === 'Cancelled' ||
+      o.status === 'Declined' ||
+      o.status === 'Expired',
+  );
   const requestedCount = orders.filter((o) => o.status === 'Requested').length;
   const nothingToShow = lateOrders.length + confirmedOrders.length + activeOrders.length + pastOrders.length === 0;
 

@@ -3,8 +3,8 @@
 
 import React, { useState } from 'react';
 import {
-  Alert,
   Image,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CommonActions } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, ScreenContainer, TopBar } from '../../../shared/components';
 import { colors, radius, spacing, text } from '../../../theme';
@@ -20,6 +22,7 @@ import { DamageEvidenceFile, submitDisputeResponse } from '../services/ordersSer
 type EvidenceFile = ImagePicker.ImagePickerAsset;
 
 export default function DisputeResponseScreen({ navigation, route }: any) {
+  const insets = useSafeAreaInsets();
   const { orderId } = route.params as { orderId: string };
 
   const [description, setDescription] = useState('');
@@ -27,12 +30,40 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
   const [video, setVideo] = useState<EvidenceFile | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
+
+  const resetToOrderDetail = () => {
+    setSuccessVisible(false);
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: 'MainTabs', params: { screen: 'Profile' } },
+          { name: 'OrderDetail', params: { orderId, role: 'Borrower' } },
+        ],
+      }),
+    );
+  };
+
+  const resetToDashboard = () => {
+    setSuccessVisible(false);
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs', params: { screen: 'Profile' } }],
+      }),
+    );
+  };
 
   const selectEvidence = async (type: 'photo' | 'video') => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Permission required', 'Please allow gallery access to attach counter-evidence.');
+        setErrorModal({
+          title: 'Permission Required',
+          message: 'Please allow gallery access to attach counter-evidence.',
+        });
         return;
       }
 
@@ -49,14 +80,19 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
       else setVideo(result.assets[0]);
       setError('');
     } catch {
-      Alert.alert('Selection failed', 'Unable to open gallery. Please try again.');
+      setErrorModal({
+        title: 'Selection Failed',
+        message: 'Unable to open gallery. Please try again.',
+      });
     }
   };
 
   const handleSubmit = async () => {
     if (submitting) return;
     if (!description.trim()) {
-      setError('Please provide an explanation or counter-statement.');
+      const msg = 'Please provide an explanation or counter-statement.';
+      setError(msg);
+      setErrorModal({ title: 'Missing Explanation', message: msg });
       return;
     }
 
@@ -72,13 +108,14 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
     setError('');
     try {
       await submitDisputeResponse(orderId, description, evidence);
-      Alert.alert(
-        'Response submitted',
-        'Your statement and counter-evidence have been recorded for dispute resolution.',
-        [{ text: 'OK', onPress: () => navigation.navigate('OrderDetail', { orderId, role: 'Borrower' }) }],
-      );
+      setSuccessVisible(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to submit your response. Please try again.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit your response. Please try again.';
+      setError(msg);
+      setErrorModal({ title: 'Submission Failed', message: msg });
     } finally {
       setSubmitting(false);
     }
@@ -88,7 +125,8 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
     <View style={s.root}>
       <TopBar title="Dispute Response" onBack={() => navigation.goBack()} />
 
-      <ScreenContainer scroll>
+      <View style={s.body}>
+        <ScreenContainer scroll edges={[]}>
         <View style={s.content}>
           <Text style={text.caption}>Order #{orderId}</Text>
           <Text style={s.heading}>Respond to Damage Claim</Text>
@@ -169,20 +207,80 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
           </View>
 
           {error ? <Text style={s.error}>{error}</Text> : null}
-
-          <Button
-            title="Submit Response"
-            onPress={handleSubmit}
-            loading={submitting}
-          />
         </View>
       </ScreenContainer>
+      </View>
+
+      <View
+        style={[
+          s.footer,
+          { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
+        ]}
+      >
+        <Button
+          title="Submit Response"
+          onPress={handleSubmit}
+          loading={submitting}
+          disabled={submitting}
+        />
+      </View>
+
+      <Modal
+        transparent
+        visible={successVisible}
+        animationType="fade"
+        onRequestClose={resetToOrderDetail}
+      >
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <View style={s.modalIconSuccess}>
+              <Ionicons name="checkmark-circle" size={34} color={colors.success} />
+            </View>
+            <Text style={s.modalTitle}>Response Submitted</Text>
+            <Text style={s.modalMessage}>
+              Your statement and counter-evidence have been recorded for dispute resolution.
+            </Text>
+            <View style={s.modalActions}>
+              <Button title="View Order" onPress={resetToOrderDetail} compact />
+              <Button
+                title="Back to Dashboard"
+                variant="secondary"
+                onPress={resetToDashboard}
+                compact
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={errorModal !== null}
+        animationType="fade"
+        onRequestClose={() => setErrorModal(null)}
+      >
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <View style={s.modalIconError}>
+              <Ionicons name="alert-circle-outline" size={34} color={colors.error} />
+            </View>
+            <Text style={s.modalTitle}>{errorModal?.title || 'Error'}</Text>
+            <Text style={s.modalMessage}>
+              {errorModal?.message || 'Something went wrong. Please try again.'}
+            </Text>
+            <View style={s.modalActions}>
+              <Button title="OK" onPress={() => setErrorModal(null)} compact />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  body: { flex: 1 },
   content: { paddingVertical: spacing.md, gap: spacing.md },
   heading: { ...text.title, fontSize: 18, color: colors.text },
   subtitle: { ...text.body, color: colors.textSecondary, fontSize: 14 },
@@ -232,4 +330,57 @@ const s = StyleSheet.create({
   },
   noticeText: { ...text.caption, color: colors.textSecondary, flex: 1 },
   error: { ...text.caption, color: colors.error },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.white,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  modalIconSuccess: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: '#E8F5E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalIconError: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoftPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    ...text.h2,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    ...text.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  modalActions: {
+    width: '100%',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
 });
