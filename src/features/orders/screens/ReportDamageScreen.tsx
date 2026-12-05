@@ -2,7 +2,7 @@
 // OWNER: Danielo | CP-903
 // Document and resolve item damage/missing-item disputes at return.
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Image,
   Modal,
@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -26,6 +26,9 @@ import {
 import { colors, spacing, text, radius } from '../../../theme';
 import {
   DamageEvidenceFile,
+  getOrder,
+  hasDisputeFiled,
+  isDisputeFiledLocally,
   submitDamageReport,
 } from '../services/ordersService';
 
@@ -43,30 +46,57 @@ export default function ReportDamageScreen({ navigation, route }: any) {
   const [video, setVideo] = useState<EvidenceFile | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [alreadyDisputed, setAlreadyDisputed] = useState(() =>
+    isDisputeFiledLocally(orderId),
+  );
   const [successVisible, setSuccessVisible] = useState(false);
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (isDisputeFiledLocally(orderId)) {
+        setAlreadyDisputed(true);
+      }
+      getOrder(orderId, 'Lender')
+        .then((order) => {
+          if (active && hasDisputeFiled(order, orderId)) {
+            setAlreadyDisputed(true);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [orderId]),
+  );
+
   const resetToOrderDetail = () => {
     setSuccessVisible(false);
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 1,
-        routes: [
-          { name: 'MainTabs', params: { screen: 'Profile' } },
-          { name: 'OrderDetail', params: { orderId, role: 'Lender' } },
-        ],
-      }),
-    );
+    requestAnimationFrame(() => {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 1,
+          routes: [
+            { name: 'Tabs', params: { screen: 'Profile' } },
+            { name: 'OrderDetail', params: { orderId, role: 'Lender' } },
+          ],
+        }),
+      );
+    });
   };
 
   const resetToDashboard = () => {
     setSuccessVisible(false);
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'MainTabs', params: { screen: 'Profile' } }],
-      }),
-    );
+    requestAnimationFrame(() => {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Tabs', params: { screen: 'Profile' } }],
+        }),
+      );
+    });
   };
 
   const selectEvidence = async (type: 'photo' | 'video') => {
@@ -107,7 +137,7 @@ export default function ReportDamageScreen({ navigation, route }: any) {
   };
 
   const handleSubmit = async () => {
-    if (submitting) return;
+    if (submitting || submitted || alreadyDisputed) return;
 
     if (!description.trim()) {
       setError('Please describe the damage or missing items.');
@@ -135,6 +165,8 @@ export default function ReportDamageScreen({ navigation, route }: any) {
       // Submit atomically with returnCode when coming from return verification so
       // an interrupted or failed upload never leaves the order Disputed with 0 evidence.
       await submitDamageReport(orderId, description, evidence, returnCode);
+      setSubmitted(true);
+      setAlreadyDisputed(true);
       setSuccessVisible(true);
     } catch (err) {
       const msg =
@@ -166,7 +198,16 @@ export default function ReportDamageScreen({ navigation, route }: any) {
               photo and video evidence to support your report.
             </Text>
 
-            <Card style={styles.card}>
+            {alreadyDisputed ? (
+              <Card style={styles.card}>
+                <Text style={styles.label}>Dispute Already Filed</Text>
+                <Text style={styles.subtitle}>
+                  A damage dispute has already been submitted for this order. Only one dispute per order is allowed.
+                </Text>
+              </Card>
+            ) : (
+              <>
+                <Card style={styles.card}>
               <Text style={styles.label}>What happened?</Text>
 
               <TextInput
@@ -281,13 +322,15 @@ export default function ReportDamageScreen({ navigation, route }: any) {
                 size={18}
                 color={colors.warning}
               />
-              <Text style={styles.noticeText}>
-                Submitting this form will mark the order as Disputed and send your
-                damage report and evidence for admin review.
-              </Text>
-            </View>
+                <Text style={styles.noticeText}>
+                  Submitting this form will mark the order as Disputed and send your
+                  damage report and evidence for admin review.
+                </Text>
+              </View>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              </>
+            )}
           </View>
         </ScreenContainer>
       </View>
@@ -299,10 +342,10 @@ export default function ReportDamageScreen({ navigation, route }: any) {
         ]}
       >
         <Button
-          title="Submit Damage Report"
-          onPress={handleSubmit}
-          loading={submitting}
-          disabled={submitting}
+          title={alreadyDisputed ? 'View Order' : 'Submit Damage Report'}
+          onPress={alreadyDisputed ? resetToOrderDetail : handleSubmit}
+          loading={!alreadyDisputed && submitting}
+          disabled={!alreadyDisputed && (submitting || submitted)}
         />
       </View>
 

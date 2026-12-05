@@ -28,6 +28,8 @@ export interface Order {
   lockout?: OrderLockout;
   declineReason?: string;
   cancelReason?: string;
+  hasDispute?: boolean;
+  hasBorrowerResponse?: boolean;
   review?: any;
   reviews?: any[];
 }

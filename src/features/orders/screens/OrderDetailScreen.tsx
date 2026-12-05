@@ -15,7 +15,7 @@ import {
 import { colors, spacing, text } from '../../../theme';
 import type { Order, OrderRole } from '../../../shared/types';
 import { getCurrentUser, AuthUser } from '../../auth/services/authService';
-import { getOrder, resolveOrderRole } from '../services/ordersService';
+import { getOrder, hasBorrowerResponded, resolveOrderRole } from '../services/ordersService';
 import { CancelOrderAction } from '../components/CancelOrderAction';
 import { HandoverCodeAction } from '../components/HandoverCodeAction';
 import { RespondToRequestActions } from '../components/RespondToRequestActions';
@@ -177,28 +177,33 @@ export default function OrderDetailScreen({ navigation, route }: any) {
               </Card>
             )}
 
-            {order.status === 'Disputed' && (
-              <Card style={[s.statusReasonCard, { borderLeftColor: colors.warning }]}>
-                <View style={s.statusReasonHeader}>
-                  <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
-                  <Text style={[text.title, { color: colors.warning }]}>Item Under Dispute</Text>
-                </View>
-                <Text style={text.body}>
-                  {role === 'Borrower'
-                    ? 'The lender submitted a damage or missing items report for this order. You can submit your explanation and counter-evidence.'
-                    : 'A damage report was submitted and is pending review by administrators.'}
-                </Text>
-                {role === 'Borrower' && (
-                  <View style={{ marginTop: spacing.sm }}>
-                    <Button
-                      title="Respond to Dispute"
-                      variant="secondary"
-                      onPress={() => navigation.navigate('DisputeResponse', { orderId: order.id })}
-                    />
+            {order.status === 'Disputed' && (() => {
+              const responded = hasBorrowerResponded(order, order.id);
+              return (
+                <Card style={[s.statusReasonCard, { borderLeftColor: colors.warning }]}>
+                  <View style={s.statusReasonHeader}>
+                    <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+                    <Text style={[text.title, { color: colors.warning }]}>Item Under Dispute</Text>
                   </View>
-                )}
-              </Card>
-            )}
+                  <Text style={text.body}>
+                    {role === 'Borrower'
+                      ? responded
+                        ? 'Your explanation and counter-evidence have been submitted and are pending review by administrators.'
+                        : 'The lender submitted a damage or missing items report for this order. You can submit your explanation and counter-evidence.'
+                      : 'A damage report was submitted and is pending review by administrators.'}
+                  </Text>
+                  {role === 'Borrower' && !responded && (
+                    <View style={{ marginTop: spacing.sm }}>
+                      <Button
+                        title="Respond to Dispute"
+                        variant="secondary"
+                        onPress={() => navigation.navigate('DisputeResponse', { orderId: order.id })}
+                      />
+                    </View>
+                  )}
+                </Card>
+              );
+            })()}
 
             {showRespond && <RespondToRequestActions {...slotProps} />}
             {showHandover && <HandoverCodeAction {...slotProps} />}

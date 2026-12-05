@@ -165,6 +165,23 @@ export function normalizeOrder(raw: any, defaultRole?: OrderRole): Order {
     (status === 'Cancelled' ? raw.reason : undefined) ||
     undefined;
 
+  const hasDispute =
+    Boolean(
+      raw.has_dispute ??
+        raw.hasDispute ??
+        raw.dispute_id ??
+        raw.dispute ??
+        raw.damage_report_id ??
+        raw.damage_report ??
+        filedDisputeOrderIds.has(id),
+    ) || status === 'Disputed';
+  const hasBorrowerResponse = Boolean(
+    raw.has_borrower_response ??
+      raw.hasBorrowerResponse ??
+      raw.borrower_response ??
+      filedBorrowerResponseOrderIds.has(id),
+  );
+
   return {
     id,
     listingId,
@@ -184,6 +201,8 @@ export function normalizeOrder(raw: any, defaultRole?: OrderRole): Order {
     lockout: parseLockout(raw),
     declineReason,
     cancelReason,
+    hasDispute,
+    hasBorrowerResponse,
     review: raw.review,
     reviews: Array.isArray(raw.reviews) ? raw.reviews : undefined,
   };
@@ -792,6 +811,33 @@ export interface DamageReportResult {
   status: string;
 }
 
+const filedDisputeOrderIds = new Set<string>();
+const filedBorrowerResponseOrderIds = new Set<string>();
+
+export function isDisputeFiledLocally(orderId?: string | null): boolean {
+  return Boolean(orderId && filedDisputeOrderIds.has(String(orderId)));
+}
+
+export function hasDisputeFiled(
+  order?: Pick<Order, 'id' | 'status' | 'hasDispute'> | null,
+  orderId?: string | null,
+): boolean {
+  if (!order) return isDisputeFiledLocally(orderId);
+  return (
+    Boolean(order.hasDispute) ||
+    order.status === 'Disputed' ||
+    isDisputeFiledLocally(order.id ?? orderId)
+  );
+}
+
+export function hasBorrowerResponded(
+  order?: Pick<Order, 'id' | 'hasBorrowerResponse'> | null,
+  orderId?: string | null,
+): boolean {
+  const id = order?.id ?? orderId;
+  return Boolean(order?.hasBorrowerResponse) || Boolean(id && filedBorrowerResponseOrderIds.has(String(id)));
+}
+
 function normalizeEvidenceMeta(item: DamageEvidenceFile): { name: string; type: string } {
   const defaultType = item.kind === 'photo' ? 'image/jpeg' : 'video/mp4';
   const defaultExt = item.kind === 'photo' ? '.jpg' : '.mp4';
@@ -838,6 +884,7 @@ export async function submitDamageReport(
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 500));
     mockSetStatus(orderId, 'Disputed');
+    filedDisputeOrderIds.add(String(orderId));
     return { id: 1, status: 'submitted' };
   }
   try {
@@ -853,6 +900,7 @@ export async function submitDamageReport(
       form,
       multipartRequestConfig(),
     );
+    filedDisputeOrderIds.add(String(orderId));
     return { id: data?.id, status: String(data?.status ?? 'submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));
@@ -867,6 +915,7 @@ export async function submitDisputeResponse(
 ): Promise<{ id?: number; status: string }> {
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 500));
+    filedBorrowerResponseOrderIds.add(String(orderId));
     return { id: 1, status: 'response_submitted' };
   }
   try {
@@ -878,6 +927,7 @@ export async function submitDisputeResponse(
       form,
       multipartRequestConfig(),
     );
+    filedBorrowerResponseOrderIds.add(String(orderId));
     return { id: data?.id, status: String(data?.status ?? 'response_submitted') };
   } catch (error: any) {
     throw new Error(errorMessage(error));

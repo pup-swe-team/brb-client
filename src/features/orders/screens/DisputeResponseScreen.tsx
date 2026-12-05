@@ -1,7 +1,7 @@
 // OWNER: Danielo | CP-903
 // Borrower response/evidence-submission UI for disputed orders / damage claims.
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Image,
   Modal,
@@ -12,12 +12,17 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, ScreenContainer, TopBar } from '../../../shared/components';
 import { colors, radius, spacing, text } from '../../../theme';
-import { DamageEvidenceFile, submitDisputeResponse } from '../services/ordersService';
+import {
+  DamageEvidenceFile,
+  getOrder,
+  hasBorrowerResponded,
+  submitDisputeResponse,
+} from '../services/ordersService';
 
 type EvidenceFile = ImagePicker.ImagePickerAsset;
 
@@ -30,30 +35,57 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
   const [video, setVideo] = useState<EvidenceFile | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [alreadyResponded, setAlreadyResponded] = useState(() =>
+    hasBorrowerResponded(null, orderId),
+  );
   const [successVisible, setSuccessVisible] = useState(false);
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (hasBorrowerResponded(null, orderId)) {
+        setAlreadyResponded(true);
+      }
+      getOrder(orderId, 'Borrower')
+        .then((order) => {
+          if (active && hasBorrowerResponded(order, orderId)) {
+            setAlreadyResponded(true);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [orderId]),
+  );
+
   const resetToOrderDetail = () => {
     setSuccessVisible(false);
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 1,
-        routes: [
-          { name: 'MainTabs', params: { screen: 'Profile' } },
-          { name: 'OrderDetail', params: { orderId, role: 'Borrower' } },
-        ],
-      }),
-    );
+    requestAnimationFrame(() => {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 1,
+          routes: [
+            { name: 'Tabs', params: { screen: 'Profile' } },
+            { name: 'OrderDetail', params: { orderId, role: 'Borrower' } },
+          ],
+        }),
+      );
+    });
   };
 
   const resetToDashboard = () => {
     setSuccessVisible(false);
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'MainTabs', params: { screen: 'Profile' } }],
-      }),
-    );
+    requestAnimationFrame(() => {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Tabs', params: { screen: 'Profile' } }],
+        }),
+      );
+    });
   };
 
   const selectEvidence = async (type: 'photo' | 'video') => {
@@ -88,7 +120,7 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
   };
 
   const handleSubmit = async () => {
-    if (submitting) return;
+    if (submitting || submitted || alreadyResponded) return;
     if (!description.trim()) {
       const msg = 'Please provide an explanation or counter-statement.';
       setError(msg);
@@ -108,6 +140,8 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
     setError('');
     try {
       await submitDisputeResponse(orderId, description, evidence);
+      setSubmitted(true);
+      setAlreadyResponded(true);
       setSuccessVisible(true);
     } catch (err) {
       const msg =
@@ -134,7 +168,16 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
             The lender reported item damage or missing components. Submit your explanation and photo or video evidence.
           </Text>
 
-          <Card style={s.card}>
+          {alreadyResponded ? (
+            <Card style={s.card}>
+              <Text style={s.label}>Response Already Submitted</Text>
+              <Text style={s.subtitle}>
+                You have already submitted your counter-statement and evidence for this dispute.
+              </Text>
+            </Card>
+          ) : (
+            <>
+              <Card style={s.card}>
             <Text style={s.label}>Your Explanation</Text>
             <TextInput
               value={description}
@@ -206,7 +249,9 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
             </Text>
           </View>
 
-          {error ? <Text style={s.error}>{error}</Text> : null}
+            {error ? <Text style={s.error}>{error}</Text> : null}
+            </>
+          )}
         </View>
       </ScreenContainer>
       </View>
@@ -218,10 +263,10 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
         ]}
       >
         <Button
-          title="Submit Response"
-          onPress={handleSubmit}
-          loading={submitting}
-          disabled={submitting}
+          title={alreadyResponded ? 'View Order' : 'Submit Response'}
+          onPress={alreadyResponded ? resetToOrderDetail : handleSubmit}
+          loading={!alreadyResponded && submitting}
+          disabled={!alreadyResponded && (submitting || submitted)}
         />
       </View>
 

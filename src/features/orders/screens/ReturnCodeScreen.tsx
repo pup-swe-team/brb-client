@@ -26,6 +26,7 @@ import {
   generateReturnCode,
   getOrder,
   getOrGenerateReturnCode,
+  hasDisputeFiled,
   OrderCodeError,
   resolveOrderRole,
 } from '../services/ordersService';
@@ -57,6 +58,8 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
   const [completed, setCompleted] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alreadyDisputed = hasDisputeFiled(order, orderId);
+  const orderIsDisputed = order?.status === 'Disputed';
 
   const leaveScreen = useCallback(() => {
     if (redirectTimer.current) clearTimeout(redirectTimer.current);
@@ -85,6 +88,9 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
       const effectiveMode: Mode = actualRole === 'Borrower' ? 'show' : 'enter';
       setResolvedMode(effectiveMode);
       setOrder(currentOrder);
+      if (hasDisputeFiled(currentOrder, orderId)) {
+        setDamaged(false);
+      }
       if (effectiveMode === 'show') {
         // Reuse the active code and its ORIGINAL expiry; only generate if none/expired.
         const result = await getOrGenerateReturnCode(orderId);
@@ -152,13 +158,18 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
   };
 
   const handleConfirm = async () => {
-    if (submitting || completed || locked) return;
+    if (submitting || completed || locked || orderIsDisputed) return;
     if (enteredCode.length !== 6) {
       setError('Please enter all 6 digits.');
       return;
     }
 
     if (damaged) {
+      if (alreadyDisputed) {
+        setDamaged(false);
+        setError('A dispute has already been filed for this order.');
+        return;
+      }
       // Do not mark the order Disputed yet (FE-BUG-5009): pass the return code to
       // ReportDamageScreen so confirmReturn + submitDamageReport run together on submission.
       navigation.navigate('ReportDamage', { orderId, returnCode: enteredCode });
@@ -257,7 +268,7 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
                     setError('');
                   }}
                   error={error}
-                  disabled={submitting || locked || completed}
+                  disabled={submitting || locked || completed || orderIsDisputed}
                 />
               )}
 
@@ -281,32 +292,45 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
               </Card>
 
               {mode === 'enter' ? (
-                <>
+                alreadyDisputed ? (
                   <Card style={styles.damageCard}>
                     <View style={styles.damageCopy}>
-                      <Text style={styles.damageTitle}>Flag damage or missing items</Text>
+                      <Text style={styles.damageTitle}>Dispute Already Filed</Text>
                       <Text style={styles.damageDescription}>
-                        Turn on if the item came back damaged or incomplete.
+                        {orderIsDisputed
+                          ? 'This order already has an open dispute. Another damage dispute cannot be submitted.'
+                          : 'A damage dispute has already been filed for this order. You can still confirm an undamaged return, but another dispute cannot be filed.'}
                       </Text>
                     </View>
-                    <Switch
-                      value={damaged}
-                      onValueChange={setDamaged}
-                      disabled={submitting || completed}
-                      trackColor={{ false: colors.border, true: colors.primary }}
-                      thumbColor={colors.white}
-                      accessibilityLabel="Flag damage or missing items"
-                    />
                   </Card>
-                  {damaged ? (
-                    <View style={styles.warning}>
-                      <Ionicons name="warning-outline" size={14} color={colors.warning} />
-                      <Text style={styles.warningText}>
-                        Next, you&apos;ll add a description, at least 1 photo and 1 video. The order will only be marked Disputed once you submit the report.
-                      </Text>
-                    </View>
-                  ) : null}
-                </>
+                ) : (
+                  <>
+                    <Card style={styles.damageCard}>
+                      <View style={styles.damageCopy}>
+                        <Text style={styles.damageTitle}>Flag damage or missing items</Text>
+                        <Text style={styles.damageDescription}>
+                          Turn on if the item came back damaged or incomplete.
+                        </Text>
+                      </View>
+                      <Switch
+                        value={damaged}
+                        onValueChange={setDamaged}
+                        disabled={submitting || completed}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor={colors.white}
+                        accessibilityLabel="Flag damage or missing items"
+                      />
+                    </Card>
+                    {damaged ? (
+                      <View style={styles.warning}>
+                        <Ionicons name="warning-outline" size={14} color={colors.warning} />
+                        <Text style={styles.warningText}>
+                          Next, you&apos;ll add a description, at least 1 photo and 1 video. The order will only be marked Disputed once you submit the report.
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
+                )
               ) : (
                 <View style={styles.notice}>
                   <Ionicons name="information-circle-outline" size={14} color={colors.info} />
@@ -336,10 +360,10 @@ export default function ReturnCodeScreen({ navigation, route }: any) {
         ) : order ? (
           <>
             <Button
-              title={damaged ? 'Confirm Return & Report' : 'Confirm Return'}
+              title={damaged && !alreadyDisputed ? 'Confirm Return & Report' : 'Confirm Return'}
               onPress={handleConfirm}
               loading={submitting}
-              disabled={loading || submitting || locked || completed || enteredCode.length !== 6}
+              disabled={loading || submitting || locked || completed || orderIsDisputed || enteredCode.length !== 6}
               compact
             />
             <Button
