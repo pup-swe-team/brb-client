@@ -45,13 +45,37 @@ function lateDetail(order: Order) {
   return `${n} ${n === 1 ? 'day' : 'days'} ${order.status === 'Overdue' ? 'overdue' : 'unreturned'}`;
 }
 
-function SectionTitle({ title, count }: { title: string; count: number }) {
+const PAST_ORDERS_PREVIEW_LIMIT = 3;
+
+function SectionTitle({
+  title,
+  count,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  count: number;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
-    <View style={s.sectionTitleRow}>
-      <Text style={s.sectionTitle}>{title}</Text>
-      <View style={s.countBadge}>
-        <Text style={s.countText}>{count}</Text>
+    <View style={s.sectionHeaderRow}>
+      <View style={s.sectionTitleGroup}>
+        <Text style={s.sectionTitle}>{title}</Text>
+        <View style={s.countBadge}>
+          <Text style={s.countText}>{count}</Text>
+        </View>
       </View>
+      {actionLabel && onAction ? (
+        <Pressable
+          onPress={onAction}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${actionLabel} ${title}`}
+        >
+          <Text style={s.viewAll}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -81,12 +105,19 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
   );
 }
 
-export function LenderDashboard({ navigation }: { navigation: any }) {
+export function LenderDashboard({
+  navigation,
+  refreshKey = 0,
+}: {
+  navigation: any;
+  refreshKey?: number;
+}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchOrders = useCallback(() => {
     let active = true;
+    void refreshKey;
     getMyOrders('Lender')
       .then((data) => {
         if (!active) return;
@@ -99,7 +130,7 @@ export function LenderDashboard({ navigation }: { navigation: any }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   // Refetch on focus so changes made on OrderDetail show up when returning here.
   useFocusEffect(fetchOrders);
@@ -225,14 +256,23 @@ export function LenderDashboard({ navigation }: { navigation: any }) {
       )}
 
       {/* PAST ORDERS */}
-      {pastOrders.length > 0 && (
-        <View style={s.section}>
-          <SectionTitle title="Past orders" count={pastOrders.length} />
-          {pastOrders.map((o) => (
-            <OrderCard key={o.id} order={o} onPress={() => openOrder(o)} />
-          ))}
-        </View>
-      )}
+      <View style={s.section}>
+        <SectionTitle
+          title="Past orders"
+          count={pastOrders.length}
+          actionLabel="View All"
+          onAction={() => navigation.navigate('PastOrders', { role: 'Lender' })}
+        />
+        {pastOrders.length === 0 ? (
+          <View style={s.emptyPastCard}>
+            <Text style={s.emptyText}>No past lending orders yet.</Text>
+          </View>
+        ) : (
+          pastOrders
+            .slice(0, PAST_ORDERS_PREVIEW_LIMIT)
+            .map((o) => <OrderCard key={o.id} order={o} onPress={() => openOrder(o)} />)
+        )}
+      </View>
 
       {nothingToShow ? (
         <View style={s.section}>
@@ -266,8 +306,23 @@ const s = StyleSheet.create({
   statLabel: { color: colors.textSecondary, fontSize: 8 },
 
   section: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
-  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  sectionTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sectionTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  viewAll: { color: colors.link, fontSize: 12, fontWeight: '600' },
+  emptyPastCard: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    alignItems: 'center',
+  },
   countBadge: {
     minWidth: 20,
     height: 18,

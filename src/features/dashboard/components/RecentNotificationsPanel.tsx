@@ -14,7 +14,13 @@ const PANEL_LIMIT = 3;
 // CP-202. Recent-notifications panel on the dashboard. Shows the latest few notifications with an
 // unread marker and "See all", which opens the Notifications screen (CP-801, Lance).
 // Data comes only from notificationsService (getNotifications, markAsRead).
-export function RecentNotificationsPanel({ navigation }: { navigation: any }) {
+export function RecentNotificationsPanel({
+  navigation,
+  refreshKey = 0,
+}: {
+  navigation: any;
+  refreshKey?: number;
+}) {
   // null = still loading. A failed load shows nothing instead of an error banner.
   const [items, setItems] = useState<AppNotification[] | null>(null);
 
@@ -22,6 +28,7 @@ export function RecentNotificationsPanel({ navigation }: { navigation: any }) {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      void refreshKey;
       getNotifications(PANEL_LIMIT)
         .then((list) => {
           if (active) setItems(list);
@@ -32,7 +39,7 @@ export function RecentNotificationsPanel({ navigation }: { navigation: any }) {
       return () => {
         active = false;
       };
-    }, []),
+    }, [refreshKey]),
   );
 
   const open = (item: AppNotification) => {

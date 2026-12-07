@@ -1,6 +1,7 @@
 
 import { extractApiError, http, USE_MOCK } from '../../../services/http';
 import { Order } from '../../../shared/types';
+import { getCurrentUser } from '../../auth/services/authService';
 import { LenderReview } from '../../profile/services/lenderTypes';
 import { getMyOrders } from '../../orders/services/ordersService';
 
@@ -547,6 +548,31 @@ export async function getReceivedReviews(
   return [];
 }
 
+function mapRawToSubmittedReview(raw: any, orderId: string): SubmittedReview | null {
+  if (!raw || (raw.id == null && raw.rating == null)) return null;
+  const rawName =
+    raw.reviewer?.full_name ||
+    raw.reviewer_name ||
+    raw.author?.full_name ||
+    raw.author_name ||
+    (typeof raw.reviewer === 'string' && !/^\d+$/.test(raw.reviewer.trim())
+      ? raw.reviewer
+      : undefined);
+
+  return {
+    id: String(raw.id ?? orderId),
+    orderId,
+    rating: Number(raw.rating),
+    comment: String(raw.comment ?? ''),
+    createdAt: String(raw.created_at ?? raw.createdAt ?? raw.date ?? ''),
+    reviewerName: rawName,
+    reviewerId: extractReviewerId(raw),
+    revieweeId: extractRevieweeId(raw),
+    targetRole: extractTargetRole(raw),
+    itemTitle: raw.order?.listing_title || raw.listing_title || raw.item_title,
+  };
+}
+
 export async function getOrderReview(
   orderId: string,
   reviewerId?: string
@@ -555,33 +581,45 @@ export async function getOrderReview(
     return mockReviews.get(orderId) ?? null;
   }
 
+  let effectiveReviewerId = reviewerId;
+  if (!effectiveReviewerId) {
+    try {
+      const me = await getCurrentUser();
+      if (me?.id != null) effectiveReviewerId = String(me.id);
+    } catch {
+      // Optional; continue without reviewerId if auth lookup fails
+    }
+  }
+
   try {
     const { data } = await http.get<any>(`/orders/${orderId}/review/`);
+    if (isRawReviewObject(data?.my_review)) {
+      return mapRawToSubmittedReview(data.my_review, orderId);
+    }
+
     const list = extractReviewsArray(data);
     if (list.length === 0) return null;
 
-    // Prefer the current user's own review when reviewerId is provided (e.g. ReviewAction)
-    const raw =
-      (reviewerId
-        ? list.find((item) => extractReviewerId(item) === reviewerId)
-        : undefined) ??
-      (isRawReviewObject(data?.my_review) ? data.my_review : undefined) ??
-      list[0];
+    if (effectiveReviewerId) {
+      const matched = list.find((item) => {
+        const rId = extractReviewerId(item);
+        if (rId) return rId === effectiveReviewerId;
+        const rveeId = extractRevieweeId(item);
+        if (rveeId) return rveeId !== effectiveReviewerId;
+        return false;
+      });
+      if (matched) return mapRawToSubmittedReview(matched, orderId);
 
-    return raw?.id || raw?.rating != null
-      ? {
-          id: String(raw.id ?? orderId),
-          orderId,
-          rating: Number(raw.rating),
-          comment: String(raw.comment ?? ''),
-          createdAt: String(raw.created_at ?? ''),
-          reviewerName: raw.reviewer?.full_name || raw.reviewer_name || raw.reviewer,
-          reviewerId: extractReviewerId(raw),
-          revieweeId: extractRevieweeId(raw),
-          targetRole: extractTargetRole(raw),
-          itemTitle: raw.order?.listing_title || raw.listing_title || raw.item_title,
-        }
-      : null;
+      // If every returned review clearly belongs to someone else (the counterparty), return null
+      const allWrittenByOther = list.every((item) => {
+        const rId = extractReviewerId(item);
+        const rveeId = extractRevieweeId(item);
+        return (rId && rId !== effectiveReviewerId) || (rveeId && rveeId === effectiveReviewerId);
+      });
+      if (allWrittenByOther) return null;
+    }
+
+    return mapRawToSubmittedReview(list[0], orderId);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -589,6 +627,175 @@ export async function getOrderReview(
 
     return null;
   }
+}
+
+export interface OrderReviewsPair {
+  myReview: SubmittedReview | null;
+  counterpartReview: SubmittedReview | null;
+}
+
+// FE-BUG-6004: Fetch both the signed-in user's submitted review AND the counterparty's review for a Completed order.
+export async function getOrderReviewsPair(
+  order: Order,
+  viewerRole: 'Borrower' | 'Lender',
+  viewerId?: string,
+): Promise<OrderReviewsPair> {
+  const orderId = String(order.id);
+
+  if (USE_MOCK) {
+    const myReview = mockReviews.get(orderId) ?? null;
+    let counterpartReview: SubmittedReview | null = null;
+
+    if (viewerRole === 'Borrower') {
+      const matchedMock = mockBorrowerReviews.find(
+        (r) =>
+          (order.counterpart &&
+            r.reviewerName.toLowerCase() === order.counterpart.toLowerCase()) ||
+          (order.listingTitle &&
+            r.itemTitle.toLowerCase() === order.listingTitle.toLowerCase()),
+      );
+      if (matchedMock) {
+        counterpartReview = {
+          id: matchedMock.id,
+          orderId,
+          rating: matchedMock.rating,
+          comment: matchedMock.comment,
+          createdAt: matchedMock.date,
+          reviewerName: matchedMock.reviewerName,
+          targetRole: 'borrower',
+          itemTitle: matchedMock.itemTitle,
+        };
+      }
+    }
+
+    return { myReview, counterpartReview };
+  }
+
+  let uid = viewerId;
+  if (!uid) {
+    try {
+      const me = await getCurrentUser();
+      if (me?.id != null) uid = String(me.id);
+    } catch {
+      // Optional
+    }
+  }
+
+  let explicitMine: SubmittedReview | null = null;
+  let explicitCounterpart: SubmittedReview | null = null;
+  const candidates: any[] = [];
+
+  // 1. Primary: GET /orders/{id}/review/
+  try {
+    const { data } = await http.get<any>(`/orders/${orderId}/review/`);
+    if (isRawReviewObject(data?.my_review)) {
+      explicitMine = mapRawToSubmittedReview(data.my_review, orderId);
+    }
+    const directCounterpartRaw =
+      data?.counterpart_review ??
+      data?.received_review ??
+      (viewerRole === 'Borrower'
+        ? data?.review_from_lender ?? data?.review_for_borrower ?? data?.lender_review
+        : data?.review_from_borrower ?? data?.review_for_lender ?? data?.borrower_review);
+    if (isRawReviewObject(directCounterpartRaw)) {
+      explicitCounterpart = mapRawToSubmittedReview(directCounterpartRaw, orderId);
+    }
+    candidates.push(...extractReviewsArray(data));
+  } catch {
+    // Non-fatal; continue checking embedded and fallback endpoints
+  }
+
+  // 2. Embedded reviews on the loaded order object
+  candidates.push(...extractReviewsArray(order));
+
+  const expectedViewerRoleLower = viewerRole.toLowerCase();
+
+  const classifyCandidate = (raw: any): 'mine' | 'counterpart' | 'unknown' => {
+    const rId = extractReviewerId(raw);
+    const rveeId = extractRevieweeId(raw);
+    const tRole = extractTargetRole(raw);
+
+    if (uid && rId) {
+      return rId === uid ? 'mine' : 'counterpart';
+    }
+    if (uid && rveeId) {
+      return rveeId === uid ? 'counterpart' : 'mine';
+    }
+    if (tRole) {
+      return tRole === expectedViewerRoleLower ? 'counterpart' : 'mine';
+    }
+    return 'unknown';
+  };
+
+  let myReview = explicitMine;
+  let counterpartReview = explicitCounterpart;
+  const unknowns: any[] = [];
+
+  const absorbCandidates = (rawList: any[]) => {
+    for (const raw of rawList) {
+      if (!isRawReviewObject(raw)) continue;
+      const rawOrderId = extractOrderId(raw);
+      if (rawOrderId && rawOrderId !== orderId) continue;
+
+      const bucket = classifyCandidate(raw);
+      if (bucket === 'mine' && !myReview) {
+        myReview = mapRawToSubmittedReview(raw, orderId);
+      } else if (bucket === 'counterpart' && !counterpartReview) {
+        counterpartReview = mapRawToSubmittedReview(raw, orderId);
+      } else if (bucket === 'unknown') {
+        unknowns.push(raw);
+      }
+    }
+  };
+
+  absorbCandidates(candidates);
+
+  // 3. Fallback endpoints if counterparty review wasn't included in /orders/{id}/review/
+  if (!counterpartReview) {
+    const fallbackRequests: { url: string; params?: Record<string, any> }[] = [
+      { url: `/orders/${orderId}/reviews/` },
+      { url: '/reviews/', params: { order_id: orderId } },
+      { url: '/reviews/', params: { order: orderId } },
+      ...(uid
+        ? [{ url: '/reviews/', params: { target_user: uid, role: expectedViewerRoleLower } }]
+        : []),
+    ];
+
+    for (const req of fallbackRequests) {
+      try {
+        const { data } = await http.get<any>(
+          req.url,
+          req.params ? { params: req.params } : undefined,
+        );
+        absorbCandidates(extractReviewsArray(data));
+        if (counterpartReview) break;
+      } catch {
+        // Try next fallback
+      }
+    }
+  }
+
+  // If GET /orders/{id}/review/ returned a single unclassified review (legacy single-author endpoint),
+  // treat it as the current user's review unless its reviewer name matches the counterparty.
+  if (!myReview && !counterpartReview && unknowns.length === 1) {
+    const single = mapRawToSubmittedReview(unknowns[0], orderId);
+    const counterpartName = (
+      viewerRole === 'Borrower'
+        ? order.lenderName || order.counterpart || ''
+        : order.borrowerName || order.counterpart || ''
+    )
+      .trim()
+      .toLowerCase();
+    const reviewerNameLower = (single?.reviewerName || '').trim().toLowerCase();
+
+    if (counterpartName && reviewerNameLower && reviewerNameLower === counterpartName) {
+      counterpartReview = single;
+    } else {
+      myReview = single;
+    }
+  }
+
+  return { myReview, counterpartReview };
 }
 
 export async function submitReview(

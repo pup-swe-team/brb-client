@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -103,20 +104,39 @@ function overdueDetail(order: Order) {
   return `Due ${formatDay(order.endDate, true)} · ${dayCount(late)} overdue`;
 }
 
+const PAST_ORDERS_PREVIEW_LIMIT = 3;
+
 function SectionTitle({
   title,
   count,
+  actionLabel,
+  onAction,
 }: {
   title: string;
   count: number;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
-    <View style={styles.sectionTitleRow}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+    <View style={styles.sectionHeaderRow}>
+      <View style={styles.sectionTitleGroup}>
+        <Text style={styles.sectionTitle}>{title}</Text>
 
-      <View style={styles.countBadge}>
-        <Text style={styles.countText}>{count}</Text>
+        <View style={styles.countBadge}>
+          <Text style={styles.countText}>{count}</Text>
+        </View>
       </View>
+
+      {actionLabel && onAction ? (
+        <Pressable
+          onPress={onAction}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${actionLabel} ${title}`}
+        >
+          <Text style={styles.viewAllText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -316,7 +336,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 
   // Real submission status from GET /identity/documents/list/, refetched on focus
   // so a submission made on VerifyIdentityScreen shows up right after returning.
-  const { status: verificationStatus } = useVerificationStatus();
+  const { status: verificationStatus, refresh: refreshVerification } = useVerificationStatus();
 
   const { guard, gateModal } = useVerificationGate(verificationStatus);
   const isVerified = verificationStatus === 'Verified';
@@ -325,6 +345,33 @@ export default function ProfileScreen({ navigation, route }: any) {
     verificationStatus === 'Rejected';
 
   const [borrowingLimit, setBorrowingLimit] = useState<number>(BORROWING_LIMIT);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshKey((k) => k + 1);
+    try {
+      const [account, lenderStatus, limit, loadedOrders] = await Promise.all([
+        getCurrentUser().catch(() => null),
+        getLenderRoleStatus().catch(() => null),
+        getBorrowingLimit().catch(() => null),
+        getMyOrders('Borrower').catch(() => null),
+        refreshVerification(),
+        // Keep spinner smoothly visible so users get clear animated refresh feedback (FE-BUG-6002)
+        new Promise((resolve) => setTimeout(resolve, 450)),
+      ]);
+      if (account) setUser(account);
+      if (lenderStatus) setIsLender(lenderStatus.isLender);
+      if (limit && Number.isFinite(limit) && limit > 0) setBorrowingLimit(limit);
+      if (loadedOrders) {
+        setOrders(loadedOrders);
+        setOrdersError('');
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshVerification]);
 
   useFocusEffect(
     useCallback(() => {
@@ -363,7 +410,23 @@ export default function ProfileScreen({ navigation, route }: any) {
             { paddingTop: insets.top + spacing.md },
           ]}
         >
-          <View style={styles.headerSpacer} />
+          <Pressable
+            style={styles.headerAction}
+            onPress={handleRefresh}
+            disabled={refreshing}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh profile"
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color={colors.white} />
+            ) : (
+              <Ionicons
+                name="refresh-outline"
+                size={19}
+                color={colors.white}
+              />
+            )}
+          </Pressable>
           <Text style={styles.headerTitle}>
             My Profile
           </Text>
@@ -384,7 +447,22 @@ export default function ProfileScreen({ navigation, route }: any) {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+              progressBackgroundColor={colors.white}
+            />
+          }
         >
+          {refreshing ? (
+            <View style={styles.refreshBanner} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.refreshBannerText}>Refreshing profile...</Text>
+            </View>
+          ) : null}
           {/* PROFILE INFORMATION */}
           <View style={styles.profileCard}>
             <View style={styles.avatar}>
@@ -574,7 +652,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 
           {/* LENDER DASHBOARD (CP-203, Member A edits LenderDashboard) */}
           {role === 'Lender' && (
-            <LenderDashboard navigation={navigation} />
+            <LenderDashboard navigation={navigation} refreshKey={refreshKey} />
           )}
 
           {/* BORROWER DASHBOARD (CP-201, Danielo) */}
@@ -626,7 +704,7 @@ export default function ProfileScreen({ navigation, route }: any) {
           )}
 
           {/* RECENT NOTIFICATIONS (CP-202) */}
-          <RecentNotificationsPanel navigation={navigation} />
+          <RecentNotificationsPanel navigation={navigation} refreshKey={refreshKey} />
 
           {role === 'Borrower' && (
             <>
@@ -643,49 +721,75 @@ export default function ProfileScreen({ navigation, route }: any) {
                   color={colors.primary}
                   style={styles.loader}
                 />
-              ) : orders.length === 0 ? (
-                <EmptyState
-                  icon="file-tray-outline"
-                  title="No orders yet"
-                  message="Items you request will show up here."
-                  actionLabel="Browse Items"
-                  onAction={() => navigation.navigate('Search')}
-                />
               ) : (
-                SECTIONS.map(({ title, statuses }) => {
-                  const group = orders.filter((order) =>
-                    statuses.includes(order.status),
-                  );
-                  if (group.length === 0) return null;
+                <>
+                  {orders.length === 0 ? (
+                    <EmptyState
+                      icon="file-tray-outline"
+                      title="No orders yet"
+                      message="Items you request will show up here."
+                      actionLabel="Browse Items"
+                      onAction={() => navigation.navigate('Search')}
+                    />
+                  ) : null}
 
-                  return (
-                    <View key={title} style={styles.section}>
-                      <SectionTitle
-                        title={title}
-                        count={group.length}
-                      />
+                  {SECTIONS.map(({ title, statuses }) => {
+                    const isPastSection = title === 'Past Orders';
+                    const group = orders.filter((order) =>
+                      statuses.includes(order.status),
+                    );
+                    if (!isPastSection && group.length === 0) return null;
 
-                      {group.map((order) => (
-                        <BorrowedItemCard
-                          key={order.id}
-                          order={order}
-                          onPress={() =>
-                            navigation.navigate('OrderDetail', {
-                              orderId: order.id,
-                              role: 'Borrower',
-                            })
+                    const displayedGroup = isPastSection
+                      ? group.slice(0, PAST_ORDERS_PREVIEW_LIMIT)
+                      : group;
+
+                    return (
+                      <View key={title} style={styles.section}>
+                        <SectionTitle
+                          title={title}
+                          count={group.length}
+                          actionLabel={isPastSection ? 'View All' : undefined}
+                          onAction={
+                            isPastSection
+                              ? () => navigation.navigate('PastOrders', { role: 'Borrower' })
+                              : undefined
                           }
                         />
-                      ))}
-                    </View>
-                  );
-                })
+
+                        {displayedGroup.length === 0 ? (
+                          <View style={styles.emptyPastCard}>
+                            <Text style={styles.emptyPastText}>No past orders yet.</Text>
+                          </View>
+                        ) : (
+                          displayedGroup.map((order) => (
+                            <BorrowedItemCard
+                              key={order.id}
+                              order={order}
+                              onPress={() =>
+                                navigation.navigate('OrderDetail', {
+                                  orderId: order.id,
+                                  role: 'Borrower',
+                                })
+                              }
+                            />
+                          ))
+                        )}
+                      </View>
+                    );
+                  })}
+                </>
               )}
             </>
           )}
 
           {/* REVIEWS (CP-601, Izzy edits ReviewsSection) */}
-          <ReviewsSection role={role} />
+          <ReviewsSection
+            role={role}
+            previewLimit={3}
+            refreshKey={refreshKey}
+            onViewAll={() => navigation.navigate('AllReviews', { role })}
+          />
 
           <View style={styles.bottomSpace} />
         </ScrollView>
@@ -985,16 +1089,57 @@ const styles = StyleSheet.create({
   },
 
   /* SECTIONS */
+  refreshBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  refreshBannerText: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
   section: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
   },
 
-  sectionTitleRow: {
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+
+  sectionTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+  },
+
+  viewAllText: {
+    color: colors.link,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  emptyPastCard: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    alignItems: 'center',
+  },
+
+  emptyPastText: {
+    color: colors.textMuted,
+    fontSize: 11,
   },
 
   sectionTitle: {

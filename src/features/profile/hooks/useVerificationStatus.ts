@@ -22,6 +22,18 @@ export function useVerificationStatus() {
   const [status, setStatus] = useState<VerificationStatus>('Unverified');
   const [loading, setLoading] = useState(true);
 
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const s = await getLatestIdentityDocumentStatus();
+      setStatus(toVerificationStatus(s));
+    } catch {
+      // Non-fatal: keep the current value.
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -41,5 +53,5 @@ export function useVerificationStatus() {
     }, []),
   );
 
-  return { status, loading, isVerified: status === 'Verified' };
+  return { status, loading, isVerified: status === 'Verified', refresh };
 }

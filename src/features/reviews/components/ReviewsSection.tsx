@@ -2,6 +2,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -15,13 +16,21 @@ import { LenderReview } from '../../profile/services/lenderTypes';
 import { LenderReviewCard } from '../../profile/components/LenderReviewCard';
 import { getReceivedReviews } from '../services/reviewsService';
 import { USE_MOCK } from '../../../services/http';
-import { colors, spacing } from '../../../theme';
+import { colors, radius, spacing } from '../../../theme';
 
 type Props = {
   role?: 'Borrower' | 'Lender';
+  previewLimit?: number;
+  onViewAll?: () => void;
+  refreshKey?: number;
 };
 
-export function ReviewsSection({ role = 'Borrower' }: Props) {
+export function ReviewsSection({
+  role = 'Borrower',
+  previewLimit = 3,
+  onViewAll,
+  refreshKey = 0,
+}: Props) {
   const [reviews, setReviews] = useState<LenderReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,6 +38,7 @@ export function ReviewsSection({ role = 'Borrower' }: Props) {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      void refreshKey;
 
       async function loadReviews() {
         try {
@@ -119,14 +129,37 @@ export function ReviewsSection({ role = 'Borrower' }: Props) {
       return () => {
         active = false;
       };
-    }, [role])
+    }, [role, refreshKey])
   );
+
+  const visibleReviews =
+    previewLimit && previewLimit > 0 ? reviews.slice(0, previewLimit) : reviews;
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-        Reviews Received
-      </Text>
+      <View style={styles.headerRow}>
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+            Reviews Received
+          </Text>
+          {!loading && !error ? (
+            <View style={styles.countBadge}>
+              <Text style={styles.countText}>{reviews.length}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {onViewAll ? (
+          <Pressable
+            onPress={onViewAll}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="View all reviews"
+          >
+            <Text style={styles.viewAll}>View All</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       {loading ? (
         <ActivityIndicator color={colors.primary} />
@@ -137,7 +170,7 @@ export function ReviewsSection({ role = 'Borrower' }: Props) {
           You haven&apos;t received any reviews yet.
         </Text>
       ) : (
-        reviews.map((review) => (
+        visibleReviews.map((review) => (
           <LenderReviewCard key={review.id} review={review} />
         ))
       )}
@@ -151,11 +184,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     width: '100%',
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   title: {
     fontSize: 16,
     fontWeight: '700',
     color: colors.text,
-    marginBottom: spacing.md,
+  },
+  countBadge: {
+    minWidth: 20,
+    height: 18,
+    borderRadius: radius.button,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  countText: {
+    color: colors.primary,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  viewAll: {
+    color: colors.link,
+    fontSize: 12,
+    fontWeight: '600',
   },
   message: {
     fontSize: 14,

@@ -276,3 +276,7 @@ All endpoints below are relative to `EXPO_PUBLIC_API_URL` (e.g. `http://localhos
 - **FE-BUG-5008**: Replaced unstyled `Alert.alert` dialogs on `ChatThreadScreen` with centered, design-system-styled error modals.
 - **FE-BUG-5010**: Added `useSafeAreaInsets().bottom` footer padding and styled centered error modals to `HandoverCodeScreen` and `DisputeResponseScreen`.
 - **FE-BUG-5012**: Removed the duplicate non-functional Chat button from `RespondToRequestActions` and hid the irrelevant Cancel Order button from Lender POV during the `Requested` confirmation stage.
+
+---
+
+> **Next Sprint:** See `docs/BACKEND_SPRINT_6_GUIDE.md` for Sprint 6 final bug fixes and backend alignment (`FE-BUG-6003` Notifications Clear All / Kebab actions & `FE-BUG-6004` Completed Order Counterparty Review).

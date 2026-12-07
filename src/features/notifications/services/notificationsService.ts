@@ -96,3 +96,70 @@ export async function markAllAsRead(): Promise<void> {
     throw new Error(extractApiError(error));
   }
 }
+
+export async function markAsUnread(id: string): Promise<void> {
+  if (USE_MOCK) {
+    mockNotifications = mockNotifications.map((n) =>
+      n.id === id ? { ...n, read: false } : n,
+    );
+    return;
+  }
+  try {
+    await http.post(`/notifications/${id}/unread/`);
+  } catch {
+    try {
+      await http.patch(`/notifications/${id}/`, { is_read: false, read: false });
+    } catch (error) {
+      throw new Error(extractApiError(error));
+    }
+  }
+}
+
+export async function removeNotification(id: string): Promise<void> {
+  if (USE_MOCK) {
+    mockNotifications = mockNotifications.filter((n) => n.id !== id);
+    return;
+  }
+  try {
+    await http.delete(`/notifications/${id}/`);
+  } catch (error) {
+    throw new Error(extractApiError(error));
+  }
+}
+
+export async function clearAllNotifications(existingIds?: string[]): Promise<void> {
+  if (USE_MOCK) {
+    mockNotifications = [];
+    return;
+  }
+  try {
+    await http.delete('/notifications/clear-all/');
+    return;
+  } catch {
+    // Try POST /notifications/clear-all/ next
+  }
+
+  try {
+    await http.post('/notifications/clear-all/');
+    return;
+  } catch {
+    // Try DELETE /notifications/ next
+  }
+
+  try {
+    await http.delete('/notifications/');
+    return;
+  } catch (bulkError) {
+    if (existingIds && existingIds.length > 0) {
+      try {
+        await Promise.all(
+          existingIds.map((id) => http.delete(`/notifications/${id}/`)),
+        );
+        return;
+      } catch (itemError) {
+        throw new Error(extractApiError(itemError));
+      }
+    }
+    throw new Error(extractApiError(bulkError));
+  }
+}

@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
@@ -17,7 +18,7 @@ import {
   ScreenContainer,
   TopBar,
 } from '../../../shared/components';
-import { colors, radius, spacing, text } from '../../../theme';
+import { colors, radius, shadow, spacing, text } from '../../../theme';
 import type { Order } from '../../../shared/types';
 import { getCurrentUser } from '../../auth/services/authService';
 import {
@@ -100,7 +101,9 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
         await refreshLockout();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load the handover code.');
+      const msg = err instanceof Error ? err.message : 'Unable to load the handover code.';
+      setError(msg);
+      setErrorModal({ title: 'Unable to Load Code', message: msg });
     } finally {
       setLoading(false);
     }
@@ -154,7 +157,9 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
   const handleConfirm = async () => {
     if (submitting || completed || locked) return;
     if (enteredCode.length !== 6) {
-      setError('Please enter all 6 digits.');
+      const msg = 'Please enter all 6 digits.';
+      setError(msg);
+      setErrorModal({ title: 'Incomplete Code', message: msg });
       return;
     }
 
@@ -175,6 +180,10 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
         lockout.applyError(err);
         setEnteredCode('');
         setError('');
+        setErrorModal({
+          title: 'Code Entry Locked',
+          message: 'Too many failed attempts. Please wait for the lockout timer to finish before trying again.',
+        });
       } else if (err instanceof OrderCodeError && err.kind === 'used') {
         const msg = 'This code has already been used. Request a new code.';
         setError(msg);
@@ -186,8 +195,14 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
           await lockout.refresh();
           setEnteredCode('');
           setError('');
+          setErrorModal({
+            title: 'Code Entry Locked',
+            message: 'Too many failed attempts. Please wait for the lockout timer to finish before trying again.',
+          });
         } else {
-          setError(`Incorrect code. ${left} attempt(s) remaining.`);
+          const msg = `Incorrect code. ${left} attempt(s) remaining.`;
+          setError(msg);
+          setErrorModal({ title: 'Incorrect Code', message: msg });
         }
       } else {
         const msg = err instanceof Error ? err.message : 'Unable to confirm the handover. Please try again.';
@@ -265,23 +280,15 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
                   </Text>
                 </View>
               ) : (
-                <>
-                  <CodeInput
-                    value={enteredCode}
-                    onChange={(value) => {
-                      setEnteredCode(value.replace(/\D/g, '').slice(0, 6));
-                      setError('');
-                    }}
-                    error={error}
-                    disabled={submitting || completed}
-                  />
-                  <Button
-                    title="Confirm Pickup"
-                    onPress={handleConfirm}
-                    loading={submitting}
-                    disabled={submitting || completed || enteredCode.length !== 6}
-                  />
-                </>
+                <CodeInput
+                  value={enteredCode}
+                  onChange={(value) => {
+                    setEnteredCode(value.replace(/\D/g, '').slice(0, 6));
+                    setError('');
+                  }}
+                  error={error}
+                  disabled={submitting || completed}
+                />
               )}
 
               <Card style={styles.details}>
@@ -317,28 +324,46 @@ export default function HandoverCodeScreen({ navigation, route }: any) {
         </ScreenContainer>
       </View>
 
-      <View
-        style={[
-          styles.footer,
-          { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md },
-        ]}
-      >
-        {mode === 'show' ? (
-          <>
-            <Button
-              title="Request New Code"
-              variant="secondary"
-              onPress={requestNewCode}
-              disabled={loading || submitting || completed}
-              loading={loading}
-              compact
-            />
-            <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={loading} compact />
-          </>
-        ) : (
-          <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={submitting} compact />
-        )}
-      </View>
+      <SafeAreaView edges={['bottom']} style={styles.footerSafeArea}>
+        <View
+          style={[
+            styles.footer,
+            {
+              paddingBottom:
+                Platform.OS === 'android' && insets.bottom === 0
+                  ? spacing.xl
+                  : spacing.md,
+            },
+          ]}
+        >
+          {mode === 'show' ? (
+            <>
+              <Button
+                title="Request New Code"
+                variant="secondary"
+                onPress={requestNewCode}
+                disabled={loading || submitting || completed}
+                loading={loading}
+                compact
+              />
+              <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={loading} compact />
+            </>
+          ) : order ? (
+            <>
+              <Button
+                title="Confirm Pickup"
+                onPress={handleConfirm}
+                loading={submitting}
+                disabled={loading || submitting || locked || completed || enteredCode.length !== 6}
+                compact
+              />
+              <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={submitting} compact />
+            </>
+          ) : (
+            <Button title="Done" onPress={leaveScreen} variant="secondary" disabled={submitting} compact />
+          )}
+        </View>
+      </SafeAreaView>
 
       <Modal transparent visible={successVisible} animationType="fade" onRequestClose={leaveScreen}>
         <View style={styles.modalBackdrop}>
@@ -427,17 +452,20 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
+  footerSafeArea: {
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   footer: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     gap: spacing.sm,
     backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
   modalBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
-  successCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
-  errorCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, alignItems: 'center', gap: spacing.md },
+  successCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, gap: spacing.md, ...shadow.card },
+  errorCard: { width: '100%', maxWidth: 360, backgroundColor: colors.white, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, alignItems: 'center', gap: spacing.md, ...shadow.card },
   errorIconCircle: { width: 54, height: 54, borderRadius: radius.pill, backgroundColor: colors.primarySoftPressed, alignItems: 'center', justifyContent: 'center' },
   errorActionWrap: { width: '100%', marginTop: spacing.xs },
   successTitle: { ...text.h2, textAlign: 'center' },

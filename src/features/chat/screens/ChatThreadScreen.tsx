@@ -6,10 +6,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -17,8 +19,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing, text } from '../../../theme';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, radius, shadow, spacing, text } from '../../../theme';
 import { Button, TopBar } from '../../../shared/components';
 import { AffiliationBadge } from '../../../shared/components/VerifiedLabel';
 import { extractApiError, USE_MOCK } from '../../../services/http';
@@ -96,7 +98,17 @@ export default function ChatThreadScreen({ navigation, route }: any) {
   const [clearModalVisible, setClearModalVisible] = useState(false);
   const [reportModalVisible, setReportModalVisible] = useState(false);
   const [errorOverlay, setErrorOverlay] = useState<{ title: string; message: string } | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const hasFocusedOnceRef = useRef(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const showErrorOverlay = (title: string, message: string) => {
     setBlockModalVisible(false);
@@ -428,10 +440,14 @@ export default function ChatThreadScreen({ navigation, route }: any) {
     );
   };
 
+  const androidFallbackBottom =
+    Platform.OS === 'android' && insets.bottom === 0 ? spacing.lg : spacing.sm;
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      enabled={Platform.OS === 'ios' || keyboardVisible}
     >
       <TopBar
         title={resolvedRecipientName}
@@ -566,12 +582,7 @@ export default function ChatThreadScreen({ navigation, route }: any) {
         ) : null}
 
         {isBlocked ? (
-          <View
-            style={[
-              styles.blockedBanner,
-              !blockedByMe && { marginBottom: Math.max(insets.bottom, spacing.sm) },
-            ]}
-          >
+          <View style={styles.blockedBanner}>
             <Ionicons
               name="ban-outline"
               size={18}
@@ -608,11 +619,17 @@ export default function ChatThreadScreen({ navigation, route }: any) {
             renderItem={renderMessage}
             contentContainerStyle={[
               styles.messageList,
-              isBlocked && { paddingBottom: Math.max(insets.bottom, spacing.md) },
+              messages.length === 0 && styles.messageListEmpty,
+              isBlocked && { paddingBottom: Math.max(insets.bottom, spacing.lg) },
             ]}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => {
+              if (messages.length > 0) {
+                flatListRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            onLayout={() => {
               if (messages.length > 0) {
                 flatListRef.current?.scrollToEnd({ animated: false });
               }
@@ -634,60 +651,69 @@ export default function ChatThreadScreen({ navigation, route }: any) {
       </View>
 
       {!isBlocked ? (
-        <View
-          style={[
-            styles.composer,
-            { paddingBottom: Math.max(insets.bottom, spacing.md) },
-          ]}
-        >
-          {!inputText.trim() ? (
-            <View style={styles.quickReplies}>
-              {QUICK_REPLIES.map((reply) => (
-                <Pressable
-                  key={reply}
-                  style={styles.quickReply}
-                  onPress={() => setInputText(reply)}
-                >
-                  <Text style={styles.quickReplyText}>{reply}</Text>
-                </Pressable>
-              ))}
+        <SafeAreaView edges={['bottom']} style={styles.composerSafeArea}>
+          <View
+            style={[
+              styles.composer,
+              { paddingBottom: keyboardVisible ? spacing.sm : androidFallbackBottom },
+            ]}
+          >
+            {!inputText.trim() ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.quickReplies}
+              >
+                {QUICK_REPLIES.map((reply) => (
+                  <Pressable
+                    key={reply}
+                    style={styles.quickReply}
+                    onPress={() => setInputText(reply)}
+                  >
+                    <Text style={styles.quickReplyText}>{reply}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
+
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder="Type a message..."
+                placeholderTextColor={colors.textMuted}
+                multiline
+                editable={!sending && !blocking}
+              />
+
+              <Pressable
+                style={[
+                  styles.sendButton,
+                  (!inputText.trim() || sending) && styles.sendButtonDisabled,
+                ]}
+                onPress={handleSend}
+                disabled={!inputText.trim() || sending || blocking}
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
+              >
+                {sending ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Ionicons
+                    name="send"
+                    size={18}
+                    color={colors.white}
+                  />
+                )}
+              </Pressable>
             </View>
-          ) : null}
-
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              value={inputText}
-              onChangeText={setInputText}
-              placeholder="Type a message..."
-              placeholderTextColor={colors.textMuted}
-              multiline
-              editable={!sending && !blocking}
-            />
-
-            <Pressable
-              style={[
-                styles.sendButton,
-                (!inputText.trim() || sending) && styles.sendButtonDisabled,
-              ]}
-              onPress={handleSend}
-              disabled={!inputText.trim() || sending || blocking}
-              accessibilityRole="button"
-              accessibilityLabel="Send message"
-            >
-              {sending ? (
-                <ActivityIndicator color={colors.white} />
-              ) : (
-                <Ionicons
-                  name="send"
-                  size={18}
-                  color={colors.white}
-                />
-              )}
-            </Pressable>
           </View>
-        </View>
-      ) : null}
+        </SafeAreaView>
+      ) : (
+        <SafeAreaView edges={['bottom']} />
+      )}
 
       <BlockUserModal
         visible={blockModalVisible}
@@ -799,10 +825,12 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
     paddingHorizontal: spacing.md,
   },
   flatList: {
     flex: 1,
+    minHeight: 0,
   },
   menuBackdrop: {
   position: 'absolute',
@@ -922,10 +950,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   messageList: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
     paddingVertical: spacing.md,
     gap: spacing.sm,
+  },
+  messageListEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   messageWrapper: {
     maxWidth: '80%',
@@ -983,16 +1013,20 @@ const styles = StyleSheet.create({
     ...text.caption,
     color: colors.textMuted,
   },
-  composer: {
+  composerSafeArea: {
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.md,
+  },
+  composer: {
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
   quickReplies: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.xs,
   },
   quickReply: {
@@ -1000,7 +1034,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: 6,
   },
   quickReplyText: {
     ...text.caption,
@@ -1045,9 +1079,12 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     backgroundColor: colors.white,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     alignItems: 'center',
     gap: spacing.md,
+    ...shadow.card,
   },
   clearIconCircle: {
     width: spacing.xxxl + spacing.lg,

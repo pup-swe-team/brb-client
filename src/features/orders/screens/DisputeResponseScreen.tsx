@@ -5,6 +5,7 @@ import React, { useCallback, useState } from 'react';
 import {
   Image,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,10 +14,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, ScreenContainer, TopBar } from '../../../shared/components';
-import { colors, radius, spacing, text } from '../../../theme';
+import { colors, radius, shadow, spacing, text } from '../../../theme';
 import {
   DamageEvidenceFile,
   getOrder,
@@ -256,19 +257,27 @@ export default function DisputeResponseScreen({ navigation, route }: any) {
       </ScreenContainer>
       </View>
 
-      <View
-        style={[
-          s.footer,
-          { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
-        ]}
-      >
-        <Button
-          title={alreadyResponded ? 'View Order' : 'Submit Response'}
-          onPress={alreadyResponded ? resetToOrderDetail : handleSubmit}
-          loading={!alreadyResponded && submitting}
-          disabled={!alreadyResponded && (submitting || submitted)}
-        />
-      </View>
+      <SafeAreaView edges={['bottom']} style={s.footerSafeArea}>
+        <View
+          style={[
+            s.footer,
+            {
+              paddingBottom:
+                Platform.OS === 'android' && insets.bottom === 0
+                  ? spacing.xl
+                  : spacing.md,
+            },
+          ]}
+        >
+          <Button
+            title={alreadyResponded ? 'View Order' : 'Submit Response'}
+            onPress={alreadyResponded ? resetToOrderDetail : handleSubmit}
+            loading={!alreadyResponded && submitting}
+            disabled={!alreadyResponded && (submitting || submitted)}
+            compact
+          />
+        </View>
+      </SafeAreaView>
 
       <Modal
         transparent
@@ -375,12 +384,15 @@ const s = StyleSheet.create({
   },
   noticeText: { ...text.caption, color: colors.textSecondary, flex: 1 },
   error: { ...text.caption, color: colors.error },
-  footer: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
+  footerSafeArea: {
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.white,
   },
   modalBackdrop: {
     flex: 1,
@@ -394,9 +406,12 @@ const s = StyleSheet.create({
     maxWidth: 380,
     backgroundColor: colors.white,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     alignItems: 'center',
     gap: spacing.md,
+    ...shadow.card,
   },
   modalIconSuccess: {
     width: 56,

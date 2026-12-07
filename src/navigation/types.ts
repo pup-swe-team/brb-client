@@ -72,6 +72,10 @@ export type RootStackParamList = {
   };
   DisputeResponse: { orderId: string };
 
+  // Sprint 6
+  PastOrders: { role?: 'Borrower' | 'Lender' } | undefined;
+  AllReviews: { role?: 'Borrower' | 'Lender' } | undefined;
+
   SignUpMessage: undefined;
 
   VerifyEmail:

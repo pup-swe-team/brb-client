@@ -67,6 +67,8 @@ import {
   onChatUnreadChanged,
 } from '../features/chat/services/chatService';
 import DisputeResponseScreen from '../features/orders/screens/DisputeResponseScreen';
+import PastOrdersScreen from '../features/orders/screens/PastOrdersScreen';
+import AllReviewsScreen from '../features/reviews/screens/AllReviewsScreen';
 
 
 /* =========================================================
@@ -585,6 +587,14 @@ export function RootNavigator() {
         <Stack.Screen
           name="DisputeResponse"
           component={DisputeResponseScreen}
+        />
+        <Stack.Screen
+          name="PastOrders"
+          component={PastOrdersScreen}
+        />
+        <Stack.Screen
+          name="AllReviews"
+          component={AllReviewsScreen}
         />
 
         {/* =================================================

@@ -1,18 +1,28 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { Button, ScreenContainer, TopBar } from '../../../shared/components';
-import { colors, radius, spacing } from '../../../theme';
+import { Button, ConfirmModal, ScreenContainer, TopBar } from '../../../shared/components';
+import { colors, radius, shadow, spacing, text } from '../../../theme';
 import {
   AppNotification,
+  clearAllNotifications,
   getNotifications,
-  markAllAsRead,
   markAsRead,
+  markAsUnread,
+  removeNotification,
 } from '../services/notificationsService';
 
-// CP-801 Notify users of key platform events.
-// Tapping an item with an orderId marks it read and navigates to OrderDetail.
+// CP-801 / FE-BUG-6003: Notifications Center with Clear all notifications & per-item kebab menu.
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -44,6 +54,9 @@ export default function NotificationsScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [menuTarget, setMenuTarget] = useState<AppNotification | null>(null);
+  const [clearConfirmVisible, setClearConfirmVisible] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const load = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
     if (mode === 'initial') setLoading(true);
@@ -52,7 +65,6 @@ export default function NotificationsScreen({ navigation }: any) {
       setItems(await getNotifications());
       setError(null);
     } catch (e: any) {
-      // On a silent refresh keep showing the list we already have.
       if (mode !== 'silent') setError(e?.message ?? 'Could not load notifications.');
     } finally {
       setLoading(false);
@@ -60,7 +72,6 @@ export default function NotificationsScreen({ navigation }: any) {
     }
   }, []);
 
-  // Refresh whenever the screen gains focus so unread state is right when returning.
   useFocusEffect(
     useCallback(() => {
       load(items.length === 0 ? 'initial' : 'silent');
@@ -82,16 +93,63 @@ export default function NotificationsScreen({ navigation }: any) {
     if (n.orderId) navigation.navigate('OrderDetail', { orderId: n.orderId, role: n.role });
   };
 
-  const onMarkAll = async () => {
-    if (unreadCount === 0) return;
+  const handleMarkAsRead = async (n: AppNotification) => {
+    setMenuTarget(null);
+    if (n.read) return;
     setActionError(null);
-    const before = items;
-    setItems((prev) => prev.map((x) => ({ ...x, read: true })));
+    setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     try {
-      await markAllAsRead();
+      await markAsRead(n.id);
     } catch (e: any) {
-      setItems(before);
-      setActionError(e?.message ?? 'Could not mark all as read.');
+      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: false } : x)));
+      setActionError(e?.message ?? 'Could not mark notification as read.');
+    }
+  };
+
+  const handleMarkAsUnread = async (n: AppNotification) => {
+    setMenuTarget(null);
+    if (!n.read) return;
+    setActionError(null);
+    setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: false } : x)));
+    try {
+      await markAsUnread(n.id);
+    } catch (e: any) {
+      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+      setActionError(e?.message ?? 'Could not mark notification as unread.');
+    }
+  };
+
+  const handleRemoveNotification = async (n: AppNotification) => {
+    setMenuTarget(null);
+    setActionError(null);
+    const previous = items;
+    setItems((prev) => prev.filter((x) => x.id !== n.id));
+    try {
+      await removeNotification(n.id);
+    } catch (e: any) {
+      setItems(previous);
+      setActionError(e?.message ?? 'Could not remove notification.');
+    }
+  };
+
+  const handleConfirmClearAll = async () => {
+    if (items.length === 0 || clearingAll) {
+      setClearConfirmVisible(false);
+      return;
+    }
+    setClearConfirmVisible(false);
+    setClearingAll(true);
+    setActionError(null);
+    const previous = items;
+    const ids = items.map((x) => x.id);
+    setItems([]);
+    try {
+      await clearAllNotifications(ids);
+    } catch (e: any) {
+      setItems(previous);
+      setActionError(e?.message ?? 'Could not clear notifications.');
+    } finally {
+      setClearingAll(false);
     }
   };
 
@@ -117,7 +175,22 @@ export default function NotificationsScreen({ navigation }: any) {
         </Text>
         <Text style={s.itemTime}>{timeAgo(item.createdAt)}</Text>
       </View>
-      {!item.read ? <View style={s.dot} accessibilityLabel="Unread" /> : null}
+
+      <View style={s.itemRight}>
+        {!item.read ? <View style={s.dot} accessibilityLabel="Unread" /> : null}
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            setMenuTarget(item);
+          }}
+          hitSlop={10}
+          style={s.kebabButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Notification options for ${item.title}`}
+        >
+          <Ionicons name="ellipsis-vertical" size={16} color={colors.textSecondary} />
+        </Pressable>
+      </View>
     </Pressable>
   );
 
@@ -151,13 +224,15 @@ export default function NotificationsScreen({ navigation }: any) {
             <View style={s.headerRow}>
               <Text style={s.summary}>{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</Text>
               <Pressable
-                onPress={onMarkAll}
-                disabled={unreadCount === 0}
+                onPress={() => setClearConfirmVisible(true)}
+                disabled={items.length === 0 || clearingAll}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Mark all as read"
+                accessibilityLabel="Clear all notifications"
               >
-                <Text style={[s.markAll, unreadCount === 0 && s.markAllDisabled]}>Mark all as read</Text>
+                <Text style={[s.clearAll, clearingAll && s.clearAllDisabled]}>
+                  Clear all notifications
+                </Text>
               </Pressable>
             </View>
           ) : undefined
@@ -180,6 +255,87 @@ export default function NotificationsScreen({ navigation }: any) {
       <ScreenContainer>
         <View style={s.body}>{content}</View>
       </ScreenContainer>
+
+      <Modal
+        visible={menuTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuTarget(null)}
+      >
+        <Pressable style={s.menuBackdrop} onPress={() => setMenuTarget(null)}>
+          <Pressable style={s.menuCard} onPress={(e) => e.stopPropagation?.()}>
+            <Text style={s.menuHeader} numberOfLines={1}>
+              {menuTarget?.title || 'Notification Options'}
+            </Text>
+
+            <Pressable
+              style={[s.menuOption, menuTarget?.read && s.menuOptionDisabled]}
+              disabled={Boolean(menuTarget?.read)}
+              onPress={() => menuTarget && handleMarkAsRead(menuTarget)}
+              accessibilityRole="button"
+              accessibilityLabel="Mark as Read"
+            >
+              <Ionicons
+                name="checkmark-done-outline"
+                size={18}
+                color={menuTarget?.read ? colors.textMuted : colors.primary}
+              />
+              <Text style={[s.menuOptionText, menuTarget?.read && s.menuOptionTextDisabled]}>
+                Mark as Read
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[s.menuOption, !menuTarget?.read && s.menuOptionDisabled]}
+              disabled={!menuTarget?.read}
+              onPress={() => menuTarget && handleMarkAsUnread(menuTarget)}
+              accessibilityRole="button"
+              accessibilityLabel="Mark as Unread"
+            >
+              <Ionicons
+                name="mail-unread-outline"
+                size={18}
+                color={!menuTarget?.read ? colors.textMuted : colors.primary}
+              />
+              <Text style={[s.menuOptionText, !menuTarget?.read && s.menuOptionTextDisabled]}>
+                Mark as Unread
+              </Text>
+            </Pressable>
+
+            <View style={s.menuDivider} />
+
+            <Pressable
+              style={s.menuOption}
+              onPress={() => menuTarget && handleRemoveNotification(menuTarget)}
+              accessibilityRole="button"
+              accessibilityLabel="Remove Notification"
+            >
+              <Ionicons name="trash-outline" size={18} color={colors.error} />
+              <Text style={[s.menuOptionText, s.menuRemoveText]}>
+                Remove Notification
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={s.menuCancelButton}
+              onPress={() => setMenuTarget(null)}
+              accessibilityRole="button"
+            >
+              <Text style={s.menuCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <ConfirmModal
+        visible={clearConfirmVisible}
+        title="Clear all notifications?"
+        message="This will remove all notifications from your list."
+        confirmLabel="Clear All"
+        destructive
+        onConfirm={handleConfirmClearAll}
+        onCancel={() => setClearConfirmVisible(false)}
+      />
     </View>
   );
 }
@@ -192,9 +348,9 @@ const s = StyleSheet.create({
   emptyList: { flexGrow: 1 },
 
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
-  summary: { color: colors.textSecondary, fontSize: 10 },
-  markAll: { color: colors.primary, fontSize: 10, fontWeight: '700' },
-  markAllDisabled: { color: colors.textMuted, fontWeight: '400' },
+  summary: { color: colors.textSecondary, fontSize: 11 },
+  clearAll: { color: colors.error, fontSize: 11, fontWeight: '700' },
+  clearAllDisabled: { color: colors.textMuted, fontWeight: '400' },
 
   item: {
     flexDirection: 'row',
@@ -206,15 +362,91 @@ const s = StyleSheet.create({
   },
   itemUnread: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
   itemRead: { backgroundColor: colors.white, borderColor: colors.border },
-  icon: { marginTop: 1 },
+  icon: { marginTop: 2 },
   itemBody: { flex: 1, gap: 2 },
   itemTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
   itemText: { color: colors.text, fontSize: 10 },
   itemTime: { color: colors.textSecondary, fontSize: 8, marginTop: 2 },
   mutedText: { color: colors.textSecondary, fontWeight: '400' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 4 },
+  itemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  kebabButton: {
+    padding: 4,
+    borderRadius: radius.button,
+  },
 
   emptyTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
   emptyText: { color: colors.textSecondary, fontSize: 10, textAlign: 'center' },
   errorText: { color: colors.error, fontSize: 10, textAlign: 'center', marginTop: spacing.sm },
+
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  menuCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: colors.white,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: 2,
+    ...shadow.card,
+  },
+  menuHeader: {
+    ...text.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  menuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.button,
+  },
+  menuOptionDisabled: {
+    opacity: 0.45,
+  },
+  menuOptionText: {
+    ...text.body,
+    fontWeight: '500',
+    color: colors.text,
+  },
+  menuOptionTextDisabled: {
+    color: colors.textMuted,
+  },
+  menuRemoveText: {
+    color: colors.error,
+    fontWeight: '600',
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xs,
+  },
+  menuCancelButton: {
+    marginTop: spacing.xs,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    borderRadius: radius.button,
+    backgroundColor: colors.bg,
+  },
+  menuCancelText: {
+    ...text.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
 });
