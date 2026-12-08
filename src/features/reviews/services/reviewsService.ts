@@ -683,11 +683,21 @@ export async function getOrderReviewsPair(
 
   let explicitMine: SubmittedReview | null = null;
   let explicitCounterpart: SubmittedReview | null = null;
+  let gotAuthoritativePair = false;
   const candidates: any[] = [];
 
   // 1. Primary: GET /orders/{id}/review/
   try {
     const { data } = await http.get<any>(`/orders/${orderId}/review/`);
+    if (
+      data &&
+      typeof data === 'object' &&
+      !Array.isArray(data) &&
+      'my_review' in data &&
+      'counterpart_review' in data
+    ) {
+      gotAuthoritativePair = true;
+    }
     if (isRawReviewObject(data?.my_review)) {
       explicitMine = mapRawToSubmittedReview(data.my_review, orderId);
     }
@@ -750,8 +760,8 @@ export async function getOrderReviewsPair(
 
   absorbCandidates(candidates);
 
-  // 3. Fallback endpoints if counterparty review wasn't included in /orders/{id}/review/
-  if (!counterpartReview) {
+  // 3. Fallback endpoints only if /orders/{id}/review/ did not return the authoritative pair shape
+  if (!counterpartReview && !gotAuthoritativePair) {
     const fallbackRequests: { url: string; params?: Record<string, any> }[] = [
       { url: `/orders/${orderId}/reviews/` },
       { url: '/reviews/', params: { order_id: orderId } },

@@ -67,7 +67,7 @@ DEBUG=True
 SECRET_KEY=django-insecure-brb-dev-secret-key-change-this-in-production
 
 # Option A: Shared Render Cloud PostgreSQL (Recommended for Team QA & sync)
-DATABASE_URL=postgresql://copup_db_v2_user:4RbN7r2JbdYT6kn2AsKlUf8GDCkXAlNM@dpg-dbm7meec6qcc7387nqs0-a.singapore-postgres.render.com/copup_db_v2
+DATABASE_URL=postgresql://copup_db_qyh5_user:mz1VRuvtmU4ZqavYkKw8P0lcsllxVRWc@dpg-dc9q1sl9el5s73f865o0-a.singapore-postgres.render.com/copup_db_qyh5
 
 # Option B: Local SQLite (Fastest for isolated offline dev)
 # DATABASE_URL=sqlite:///db.sqlite3
@@ -176,7 +176,7 @@ uv run python manage.py createsuperuser
 | **"Network Error" / "Something went wrong"** | Check that `brb-server` is running, your phone and PC share the same Wi-Fi, and the IP in `brb-client/.env` matches `ipconfig`. |
 | **Verification email not arriving** | Emails are printed to the console. Look at the terminal running `runserver` to copy the verification link. |
 | **Android Emulator cannot connect to localhost** | Use `http://10.0.2.2:8000/api/v1` instead of `localhost` in `brb-client/.env`. |
-| **Database connection error** | Verify `DATABASE_URL` in `brb-server/.env`. For cloud, ensure `copup_db_v2` is active; for local, use `sqlite:///db.sqlite3`. |
+| **Database connection error** | Verify `DATABASE_URL` in `brb-server/.env`. For cloud, ensure `copup_db_qyh5` is active; for local, use `sqlite:///db.sqlite3`. |
 | **Photos/avatars not displaying or uploading** | Ensure `CLOUDINARY_*` credentials are set in `brb-server/.env`. Uploaded images will sync to the Cloudinary bucket `stzvt24e`. |
 | **Mock data still showing / Backend not hit** | Verify `EXPO_PUBLIC_USE_MOCK=false` in `brb-client/.env`. Restart Expo with `npx expo start -c` to clear the bundler cache. |
 | **PowerShell script execution disabled** | If Windows blocks running scripts, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in your PowerShell window. |

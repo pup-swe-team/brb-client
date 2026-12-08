@@ -69,6 +69,17 @@ export async function getNotifications(limit?: number): Promise<AppNotification[
 }
 
 export async function getUnreadCount(): Promise<number> {
+  if (USE_MOCK) {
+    return mockNotifications.filter((n) => !n.read).length;
+  }
+  try {
+    const { data } = await http.get<any>('/notifications/unread-count/');
+    if (typeof data?.unread_count === 'number') {
+      return data.unread_count;
+    }
+  } catch {
+    // Fall back to counting fetched notifications below.
+  }
   const all = await getNotifications();
   return all.filter((n) => !n.read).length;
 }

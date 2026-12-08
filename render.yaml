@@ -8,7 +8,7 @@ services:
       - key: NODE_VERSION
         value: "20.18.0"
       - key: EXPO_PUBLIC_API_URL
-        value: https://copup-apk-server.onrender.com/api/v1
+        value: https://brb-server.onrender.com/api/v1
       - key: EXPO_PUBLIC_USE_MOCK
         value: "false"
     routes:
