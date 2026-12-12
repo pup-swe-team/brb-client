@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -94,9 +95,11 @@ export default function LoginScreen({
       <View style={styles.container}>
 
         {/* BRB LOGO */}
-        <View style={styles.logo}>
-          <Text style={styles.logoText}>BRB</Text>
-        </View>
+        <Image
+          source={require('../../../../assets/Logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
         {/* HEADER */}
         <Text style={styles.title}>
@@ -222,17 +225,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 52,
     height: 52,
-    borderRadius: 11,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 17,
-  },
-
-  logoText: {
-    color: colors.white,
-    fontSize: 17,
-    fontWeight: '800',
   },
 
   /* HEADER */

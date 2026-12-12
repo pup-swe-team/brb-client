@@ -21,7 +21,7 @@
       "package": "com.copup.brbclient"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/brb-favicon.png"
     },
     "plugins": [
       "expo-secure-store",
