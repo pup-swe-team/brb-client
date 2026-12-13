@@ -68,8 +68,8 @@ const s = StyleSheet.create({
   name: { color: colors.text, fontSize: 12, fontWeight: '700', flexShrink: 1 },
   nameCompact: { fontSize: 10, fontWeight: '600', color: colors.textSecondary },
   affiliationBadge: {
-    backgroundColor: '#F4EAEB',
-    borderColor: '#E8CCD0',
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: 6,
