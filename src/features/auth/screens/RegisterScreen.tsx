@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Image,
   LayoutChangeEvent,
   Pressable,
   ScrollView,
@@ -150,9 +151,11 @@ export default function RegisterScreen({ navigation }: any) {
         keyboardDismissMode="on-drag"
       >
         {/* LOGO */}
-        <View style={styles.logo}>
-          <Text style={styles.logoText}>BRB</Text>
-        </View>
+        <Image
+          source={require('../../../../assets/Logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
         {/* HEADER */}
         <Text style={styles.title}>
@@ -509,17 +512,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 45,
     height: 45,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 10,
-  },
-
-  logoText: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '800',
   },
 
   title: {
