@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
 import { getAccessToken } from '../../../services/http';
 
 export default function LandingScreen({ navigation }: any) {
@@ -113,15 +113,17 @@ const styles = StyleSheet.create({
 
   title: {
     color: colors.white,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
+    fontFamily: fonts.heading,
     textAlign: 'center',
   },
 
   subtitle: {
     color: colors.white,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
+    fontFamily: fonts.heading,
     textAlign: 'center',
   },
 
@@ -142,6 +144,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 15,
     fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 
 });

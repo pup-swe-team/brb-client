@@ -103,7 +103,7 @@ import DeactivateAccountScreen from '../features/profile/screens/DeactivateAccou
 ========================================================= */
 
 import { ScreenContainer } from '../shared/components';
-import { colors, spacing } from '../theme';
+import { colors, fonts, spacing } from '../theme';
 
 /* =========================================================
    TYPES
@@ -209,6 +209,7 @@ function MainTabs() {
 
         tabBarLabelStyle: {
           fontSize: 11,
+          fontFamily: fonts.medium,
         },
 
         tabBarIcon: ({
@@ -319,6 +320,7 @@ function MainTabs() {
             color: colors.white,
             fontSize: 10,
             fontWeight: '700',
+            fontFamily: fonts.bold,
           },
         }}
       />

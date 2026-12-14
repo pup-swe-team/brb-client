@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius } from '../../theme';
+import { colors, fonts, radius } from '../../theme';
 
 // CP-107: what OTHER users see. Only a name, affiliation, and a verified flag go in; the ID document never reaches these components.
 
@@ -65,11 +65,11 @@ const s = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
-  name: { color: colors.text, fontSize: 12, fontWeight: '700', flexShrink: 1 },
-  nameCompact: { fontSize: 10, fontWeight: '600', color: colors.textSecondary },
+  name: { fontFamily: fonts.bold, color: colors.text, fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  nameCompact: { fontFamily: fonts.semiBold, fontSize: 10, fontWeight: '600', color: colors.textSecondary },
   affiliationBadge: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.border,
+    borderColor: colors.crimson100,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: 6,
@@ -80,6 +80,7 @@ const s = StyleSheet.create({
     paddingVertical: 1,
   },
   affiliationText: {
+    fontFamily: fonts.bold,
     color: colors.primary,
     fontSize: 9,
     fontWeight: '700',
@@ -93,9 +94,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     backgroundColor: colors.success,
-    borderRadius: radius.button,
+    borderRadius: radius.pill,
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  badgeText: { color: colors.white, fontSize: 8, fontWeight: '700' },
+  badgeText: { fontFamily: fonts.bold, color: colors.white, fontSize: 8, fontWeight: '700' },
 });

@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, radius, spacing, text } from '../../../theme';
+import { colors, fonts, radius, shadow, spacing, text } from '../../../theme';
 import { VerifiedLabel, AffiliationType } from '../../../shared/components';
 import { extractApiError } from '../../../services/http';
 import { searchListings } from '../../search/services/searchListings';
@@ -249,11 +249,11 @@ export default function HomeScreen({ navigation }: any) {
 
           {/* ================= SEARCH ================= */}
           <View style={styles.searchContainer}>
-            <Ionicons name="search-outline" size={16} color="#9AA4B2" />
+            <Ionicons name="search-outline" size={16} color={colors.textMuted} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search listings, textbooks, equipment..."
-              placeholderTextColor="#9AA4B2"
+              placeholderTextColor={colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
               onSubmitEditing={handleSearchSubmit}
@@ -261,7 +261,7 @@ export default function HomeScreen({ navigation }: any) {
             />
             {searchQuery ? (
               <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={16} color="#9AA4B2" />
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
               </Pressable>
             ) : null}
           </View>
@@ -313,7 +313,7 @@ export default function HomeScreen({ navigation }: any) {
                 accessibilityLabel={`Category ${category.label}`}
               >
                 <LinearGradient
-                  colors={['#B2080C', '#81090B']}
+                  colors={[colors.secondary, colors.primary]}
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 0.5, y: 1 }}
                   style={styles.categoryIcon}
@@ -475,6 +475,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 24,
   },
   headerTitle: {
+    fontFamily: fonts.heading,
     color: colors.white,
     fontSize: 22,
     fontWeight: '700',
@@ -487,6 +488,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   location: {
+    fontFamily: fonts.medium,
     color: colors.white,
     fontSize: 12,
     fontWeight: '500',
@@ -502,14 +504,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    ...shadow.card,
   },
   searchInput: {
     flex: 1,
+    fontFamily: fonts.body,
     color: colors.text,
     fontSize: 13,
     marginLeft: 8,
@@ -557,11 +556,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sectionTitle: {
-    color: colors.primaryDark,
+    fontFamily: fonts.heading,
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },
   seeAllText: {
+    fontFamily: fonts.semiBold,
     color: colors.primary,
     fontSize: 12,
     fontWeight: '600',
@@ -582,13 +583,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
-    shadowColor: '#81090B',
+    shadowColor: colors.primaryDark,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3,
     elevation: 3,
   },
   categoryLabel: {
+    fontFamily: fonts.semiBold,
     color: colors.textSecondary,
     fontSize: 11,
     fontWeight: '600',
@@ -599,7 +601,7 @@ const styles = StyleSheet.create({
   sectionDivider: {
     width: '100%',
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: colors.border,
   },
 
   /* RECENTLY LISTED */
@@ -609,6 +611,7 @@ const styles = StyleSheet.create({
     paddingTop: 18,
   },
   listingCount: {
+    fontFamily: fonts.medium,
     color: colors.textMuted,
     fontSize: 12,
   },
@@ -628,20 +631,17 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.card,
     padding: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    ...shadow.card,
   },
   productImage: {
     width: '100%',
     aspectRatio: 1,
     borderRadius: 6,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.primarySoft,
     marginBottom: 6,
   },
   productTitle: {
+    fontFamily: fonts.semiBold,
     color: colors.text,
     fontSize: 13,
     fontWeight: '600',
@@ -650,6 +650,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   productLocation: {
+    fontFamily: fonts.body,
     color: colors.textMuted,
     fontSize: 11,
     marginBottom: 6,
@@ -661,6 +662,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   price: {
+    fontFamily: fonts.bold,
     color: colors.primary,
     fontSize: 13,
     fontWeight: '700',

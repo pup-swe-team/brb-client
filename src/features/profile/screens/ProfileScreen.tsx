@@ -10,10 +10,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing } from '../../../theme';
+import { brandGradient, colors, fonts, radius, shadow, spacing } from '../../../theme';
 import {
   ScreenContainer,
   AffiliationBadge,
@@ -672,17 +673,29 @@ export default function ProfileScreen({ navigation, route }: any) {
                   </View>
 
                   <View style={styles.progressTrack}>
-                    <View
-                      style={[
-                        styles.progressFill,
-                        {
-                          width: `${fillPercent}%`,
-                          backgroundColor: atLimit
-                            ? colors.error
-                            : colors.primary,
-                        },
-                      ]}
-                    />
+                    {atLimit ? (
+                      <View
+                        style={[
+                          styles.progressFill,
+                          {
+                            width: `${fillPercent}%`,
+                            backgroundColor: colors.error,
+                          },
+                        ]}
+                      />
+                    ) : (
+                      <LinearGradient
+                        colors={[...brandGradient]}
+                        start={{ x: 0, y: 0.5 }}
+                        end={{ x: 1, y: 0.5 }}
+                        style={[
+                          styles.progressFill,
+                          {
+                            width: `${fillPercent}%`,
+                          },
+                        ]}
+                      />
+                    )}
                   </View>
 
                   {atLimit && (
@@ -842,6 +855,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     textAlign: 'center',
+    fontFamily: fonts.heading,
     color: colors.white,
     fontSize: 18,
     fontWeight: '700',
@@ -881,6 +895,7 @@ const styles = StyleSheet.create({
   },
 
   avatarText: {
+    fontFamily: fonts.heading,
     color: colors.white,
     fontSize: 20,
     fontWeight: '700',
@@ -894,12 +909,14 @@ const styles = StyleSheet.create({
   },
 
   metaText: {
+    fontFamily: fonts.body,
     color: colors.textSecondary,
-    fontSize: 10,
+    fontSize: 11,
     flexShrink: 1,
   },
 
   bioText: {
+    fontFamily: fonts.body,
     color: colors.text,
     fontSize: 11,
     marginTop: 4,
@@ -911,8 +928,9 @@ const styles = StyleSheet.create({
   },
 
   name: {
+    fontFamily: fonts.heading,
     color: colors.text,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     marginBottom: 4,
   },
@@ -930,30 +948,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     backgroundColor: colors.success,
-    borderRadius: radius.button,
-    paddingHorizontal: 7,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
     paddingVertical: 2,
   },
 
   verifiedText: {
+    fontFamily: fonts.bold,
     color: colors.white,
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '700',
   },
-
-
-
-
-
-
 
   /* LENDER / VERIFY CARD */
   lenderCard: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: '#FFF5F7',
     borderWidth: 1,
-    borderColor: colors.gold,
+    borderColor: colors.crimson100,
     borderRadius: radius.card,
     padding: spacing.md,
     flexDirection: 'row',
@@ -964,7 +977,7 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: radius.input,
-    backgroundColor: colors.white,
+    backgroundColor: colors.errorSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
@@ -976,22 +989,24 @@ const styles = StyleSheet.create({
   },
 
   lenderTitle: {
+    fontFamily: fonts.heading,
     color: colors.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 3,
   },
 
   lenderDescription: {
+    fontFamily: fonts.body,
     color: colors.textSecondary,
-    fontSize: 8,
-    lineHeight: 12,
+    fontSize: 10,
+    lineHeight: 14,
   },
 
   applyButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.secondary,
     borderRadius: radius.button,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1002,8 +1017,9 @@ const styles = StyleSheet.create({
   },
 
   applyText: {
+    fontFamily: fonts.bold,
     color: colors.white,
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
   },
 
@@ -1012,11 +1028,11 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
     backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius.card,
     padding: spacing.md,
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
-    elevation: 2,
+    ...shadow.card,
   },
 
   progressHeader: {
@@ -1027,28 +1043,29 @@ const styles = StyleSheet.create({
   },
 
   progressTitle: {
+    fontFamily: fonts.heading,
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
 
   progressLabel: {
+    fontFamily: fonts.medium,
     color: colors.textSecondary,
-    fontSize: 8,
+    fontSize: 10,
   },
 
   progressTrack: {
     width: '100%',
-    height: 6,
-    backgroundColor: '#E6E8EC',
-    borderRadius: radius.button,
+    height: 7,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
     overflow: 'hidden',
   },
 
   progressFill: {
     height: '100%',
-    backgroundColor: colors.primary,
-    borderRadius: radius.button,
+    borderRadius: radius.pill,
   },
 
   limitRow: {
@@ -1059,6 +1076,7 @@ const styles = StyleSheet.create({
   },
 
   limitText: {
+    fontFamily: fonts.bold,
     color: colors.error,
     fontSize: 10,
     fontWeight: '700',
@@ -1079,9 +1097,10 @@ const styles = StyleSheet.create({
 
   bannerText: {
     flex: 1,
+    fontFamily: fonts.body,
     color: colors.text,
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 11,
+    lineHeight: 15,
   },
 
   loader: {
@@ -1100,6 +1119,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   refreshBannerText: {
+    fontFamily: fonts.semiBold,
     color: colors.primary,
     fontSize: 11,
     fontWeight: '600',
@@ -1123,6 +1143,7 @@ const styles = StyleSheet.create({
   },
 
   viewAllText: {
+    fontFamily: fonts.semiBold,
     color: colors.link,
     fontSize: 12,
     fontWeight: '600',
@@ -1138,50 +1159,54 @@ const styles = StyleSheet.create({
   },
 
   emptyPastText: {
+    fontFamily: fonts.body,
     color: colors.textMuted,
     fontSize: 11,
   },
 
   sectionTitle: {
+    fontFamily: fonts.heading,
     color: colors.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
 
   countBadge: {
     minWidth: 20,
     height: 18,
-    borderRadius: radius.button,
-    backgroundColor: colors.goldSoft,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
   },
 
   countText: {
-    color: colors.primary,
-    fontSize: 9,
+    fontFamily: fonts.bold,
+    color: colors.secondary,
+    fontSize: 10,
     fontWeight: '700',
   },
 
   /* ITEM CARD */
   itemCard: {
-    minHeight: 65,
+    minHeight: 68,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.card,
-    padding: spacing.sm,
+    padding: spacing.sm + 2,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.sm,
+    ...shadow.card,
   },
 
   itemIcon: {
     width: 45,
     height: 45,
     borderRadius: radius.input,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
@@ -1193,23 +1218,26 @@ const styles = StyleSheet.create({
   },
 
   itemTitle: {
+    fontFamily: fonts.bold,
     color: colors.text,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    lineHeight: 14,
+    lineHeight: 16,
     marginBottom: 2,
   },
 
   itemLender: {
+    fontFamily: fonts.body,
     color: colors.textSecondary,
-    fontSize: 8,
+    fontSize: 10,
     marginBottom: 2,
   },
 
   itemDate: {
-    color: colors.primaryDark,
-    fontSize: 8,
-    lineHeight: 11,
+    fontFamily: fonts.medium,
+    color: colors.textStrong,
+    fontSize: 10,
+    lineHeight: 13,
   },
 
   itemRight: {

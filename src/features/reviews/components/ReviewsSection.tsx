@@ -16,7 +16,7 @@ import { LenderReview } from '../../profile/services/lenderTypes';
 import { LenderReviewCard } from '../../profile/components/LenderReviewCard';
 import { getReceivedReviews } from '../services/reviewsService';
 import { USE_MOCK } from '../../../services/http';
-import { colors, radius, spacing } from '../../../theme';
+import { colors, fonts, radius, spacing } from '../../../theme';
 
 type Props = {
   role?: 'Borrower' | 'Lender';
@@ -196,6 +196,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
+    fontFamily: fonts.heading,
     fontSize: 16,
     fontWeight: '700',
     color: colors.text,
@@ -203,23 +204,26 @@ const styles = StyleSheet.create({
   countBadge: {
     minWidth: 20,
     height: 18,
-    borderRadius: radius.button,
-    backgroundColor: colors.goldSoft,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
   },
   countText: {
-    color: colors.primary,
-    fontSize: 9,
+    fontFamily: fonts.bold,
+    color: colors.secondary,
+    fontSize: 10,
     fontWeight: '700',
   },
   viewAll: {
+    fontFamily: fonts.semiBold,
     color: colors.link,
     fontSize: 12,
     fontWeight: '600',
   },
   message: {
+    fontFamily: fonts.body,
     fontSize: 14,
     color: colors.textMuted,
     textAlign: 'center',

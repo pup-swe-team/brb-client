@@ -245,7 +245,7 @@ export default function ReviewFormScreen({
                         size={38}
                         color={
                           star <= rating
-                            ? '#F5B82E'
+                            ? colors.gold
                             : colors.textMuted
                         }
                       />

@@ -11,7 +11,7 @@ import {
 import type { ScrollViewInstance } from 'react-native';
 
 import { ScreenContainer, Input } from '../../../shared/components';
-import { colors, spacing } from '../../../theme';
+import { colors, fonts, spacing } from '../../../theme';
 import { extractApiError, register } from '../services/authService';
 
 type Affiliation = 'Student' | 'Faculty' | 'Staff';
@@ -517,16 +517,18 @@ const styles = StyleSheet.create({
 
   title: {
     color: colors.text,
-    fontSize: 21,
-    lineHeight: 25,
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: '700',
+    fontFamily: fonts.heading,
     marginBottom: 1,
   },
 
   subtitle: {
     color: colors.textSecondary,
     fontSize: 12,
-    lineHeight: 15,
+    lineHeight: 16,
+    fontFamily: fonts.regular,
     marginBottom: 10,
   },
 
@@ -696,6 +698,7 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 12,
     fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 
   buttonPressed: {

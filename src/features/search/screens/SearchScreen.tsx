@@ -323,7 +323,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
-    backgroundColor: '#E8EBF0',
+    backgroundColor: colors.border,
     borderRadius: radius.button,
     padding: 2,
   },

@@ -278,7 +278,7 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.input,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,

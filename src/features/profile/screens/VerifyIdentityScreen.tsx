@@ -337,7 +337,7 @@ const s = StyleSheet.create({
   label: { color: colors.text, fontSize: 12, fontWeight: '700', marginBottom: spacing.sm },
   segment: {
     flexDirection: 'row',
-    backgroundColor: '#E8EBF0',
+    backgroundColor: colors.border,
     borderRadius: radius.button,
     padding: 2,
   },

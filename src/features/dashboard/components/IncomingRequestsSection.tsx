@@ -44,13 +44,13 @@ export function IncomingRequestsSection({ navigation }: { navigation: any }) {
         <Text style={text.h2}>Incoming Requests</Text>
         <View
           style={{
-            backgroundColor: colors.info,
+            backgroundColor: colors.primarySoft,
             borderRadius: 12,
             paddingHorizontal: 8,
             paddingVertical: 2,
           }}
         >
-          <Text style={{ color: colors.white, fontWeight: '600' }}>
+          <Text style={{ color: colors.secondary, fontWeight: '700', fontSize: 12 }}>
             {orders.length}
           </Text>
         </View>

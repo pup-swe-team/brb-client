@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
 import { VerifiedLabel } from '../../../shared/components';
 import { useVerificationStatus } from '../../profile/hooks/useVerificationStatus';
 import { LenderReview, PublicLenderProfile, getLenderProfile } from '../../profile/services/lenderProfile';
@@ -1183,7 +1183,7 @@ const styles = StyleSheet.create({
     height: 300,
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: '#E8E8E8',
+    backgroundColor: colors.primarySoft,
   },
   mainImage: {
     width: '100%',
@@ -1277,8 +1277,9 @@ const styles = StyleSheet.create({
   itemTitle: {
     flex: 1,
     color: colors.text,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
+    fontFamily: fonts.heading,
   },
   bookmarkButton: {
     width: 32,
@@ -1339,9 +1340,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 60,
-    backgroundColor: '#E8ECF2',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#C8D0DF',
+    borderColor: colors.border,
     borderRadius: 7,
     paddingHorizontal: 9,
     justifyContent: 'center',
@@ -1362,20 +1363,23 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
+    fontFamily: fonts.heading,
     marginBottom: 8,
   },
   detailText: {
     color: colors.textSecondary,
-    fontSize: 10,
+    fontSize: 11,
     lineHeight: 16,
+    fontFamily: fonts.regular,
   },
   lenderCard: {
     width: '100%',
     minHeight: 72,
     borderWidth: 1,
-    borderColor: '#9BA9C5',
+    borderColor: colors.border,
+    backgroundColor: colors.white,
     borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1386,9 +1390,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#E5E8ED',
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#9BA9C5',
+    borderColor: colors.crimson100,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 9,
@@ -1469,9 +1473,9 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 68,
     borderWidth: 1,
-    borderColor: '#9BA9C5',
+    borderColor: colors.border,
     borderRadius: 8,
-    backgroundColor: '#F7F8FB',
+    backgroundColor: colors.bg,
     flexDirection: 'row',
     padding: 8,
     marginBottom: 8,
@@ -1480,7 +1484,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#E3E6EB',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -1511,7 +1515,7 @@ const styles = StyleSheet.create({
     color: '#EBA62F',
   },
   starInactive: {
-    color: '#C8CDD5',
+    color: colors.border,
   },
   feedbackText: {
     color: colors.textSecondary,
@@ -1681,7 +1685,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   calendarContinueDisabled: {
-    backgroundColor: '#B8B8B8',
+    backgroundColor: colors.disabled,
   },
   calendarContinueText: {
     color: '#FFFFFF',
@@ -1741,7 +1745,7 @@ const styles = StyleSheet.create({
     width: 35,
     height: 35,
     borderRadius: 8,
-    backgroundColor: '#F4C400',
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
@@ -1832,7 +1836,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 16, 24, 0.78)',
   },
   confirmModalSolid: {
-    backgroundColor: '#FBF4EC',
+    backgroundColor: colors.bg,
     borderColor: 'rgba(255, 255, 255, 0.9)',
   },
   confirmModal: {

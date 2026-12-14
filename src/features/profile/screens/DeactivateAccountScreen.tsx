@@ -108,7 +108,7 @@ export default function DeactivateAccountScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  warn: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', backgroundColor: '#FFF5F6', borderWidth: 1, borderColor: colors.error, borderRadius: radius.card, padding: spacing.lg },
+  warn: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', backgroundColor: colors.errorSoft, borderWidth: 1, borderColor: colors.error, borderRadius: radius.card, padding: spacing.lg },
   blockBox: { gap: spacing.xs, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.error, borderRadius: radius.card, padding: spacing.lg },
   blockTitle: { color: colors.error, fontSize: 14, fontWeight: '700' },
   blockItem: { color: colors.text, fontSize: 13, lineHeight: 18 },

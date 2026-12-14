@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, radius, spacing } from '../../../theme';
+import { colors, fonts, radius, shadow, spacing } from '../../../theme';
 import { Button } from '../../../shared/components';
 import { StatusBadge } from '../../../shared/components/StatusBadge';
 import type { Order } from '../../../shared/types';
@@ -302,8 +302,8 @@ const s = StyleSheet.create({
   },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   statMid: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
-  statValue: { color: colors.primary, fontSize: 16, fontWeight: '700' },
-  statLabel: { color: colors.textSecondary, fontSize: 8 },
+  statValue: { fontFamily: fonts.heading, color: colors.primary, fontSize: 16, fontWeight: '700' },
+  statLabel: { fontFamily: fonts.medium, color: colors.textSecondary, fontSize: 9 },
 
   section: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   sectionHeaderRow: {
@@ -313,8 +313,8 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   sectionTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sectionTitle: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  viewAll: { color: colors.link, fontSize: 12, fontWeight: '600' },
+  sectionTitle: { fontFamily: fonts.heading, color: colors.text, fontSize: 13, fontWeight: '700' },
+  viewAll: { fontFamily: fonts.semiBold, color: colors.link, fontSize: 12, fontWeight: '600' },
   emptyPastCard: {
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -326,18 +326,18 @@ const s = StyleSheet.create({
   countBadge: {
     minWidth: 20,
     height: 18,
-    borderRadius: radius.button,
-    backgroundColor: colors.goldSoft,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
   },
-  countText: { color: colors.primary, fontSize: 9, fontWeight: '700' },
+  countText: { fontFamily: fonts.bold, color: colors.secondary, fontSize: 10, fontWeight: '700' },
 
   lenderCard: {
-    backgroundColor: colors.goldSoft,
+    backgroundColor: '#FFF5F7',
     borderWidth: 1,
-    borderColor: colors.gold,
+    borderColor: colors.crimson100,
     borderRadius: radius.card,
     padding: spacing.md,
     flexDirection: 'row',
@@ -347,48 +347,49 @@ const s = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: radius.input,
-    backgroundColor: colors.white,
+    backgroundColor: colors.errorSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
   lenderInfo: { flex: 1, paddingRight: spacing.sm },
-  lenderTitle: { color: colors.primary, fontSize: 11, fontWeight: '700', marginBottom: 4 },
-  lenderDescription: { color: colors.textSecondary, fontSize: 8, lineHeight: 12 },
+  lenderTitle: { fontFamily: fonts.heading, color: colors.primary, fontSize: 12, fontWeight: '700', marginBottom: 3 },
+  lenderDescription: { fontFamily: fonts.body, color: colors.textSecondary, fontSize: 10, lineHeight: 14 },
   applyButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.secondary,
     borderRadius: radius.button,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  applyText: { color: colors.white, fontSize: 9, fontWeight: '700' },
+  applyText: { fontFamily: fonts.bold, color: colors.white, fontSize: 10, fontWeight: '700' },
 
   card: {
-    minHeight: 65,
+    minHeight: 68,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.card,
-    padding: spacing.sm,
+    padding: spacing.sm + 2,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.sm,
+    ...shadow.card,
   },
   icon: {
     width: 45,
     height: 45,
     borderRadius: radius.input,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
   info: { flex: 1, paddingRight: spacing.xs, gap: 2 },
-  title: { color: colors.text, fontSize: 10, fontWeight: '700', lineHeight: 14 },
-  muted: { color: colors.textSecondary, fontSize: 8 },
-  dates: { color: colors.primaryDark, fontSize: 8, lineHeight: 11 },
+  title: { fontFamily: fonts.bold, color: colors.text, fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  muted: { fontFamily: fonts.body, color: colors.textSecondary, fontSize: 10 },
+  dates: { fontFamily: fonts.medium, color: colors.textStrong, fontSize: 10, lineHeight: 13 },
   right: { alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', paddingVertical: 1, marginLeft: spacing.xs },
 
   empty: {

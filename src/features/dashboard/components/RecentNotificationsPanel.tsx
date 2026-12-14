@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, radius, spacing } from '../../../theme';
+import { colors, fonts, radius, spacing } from '../../../theme';
 import {
   AppNotification,
   getNotifications,
@@ -83,7 +83,7 @@ export function RecentNotificationsPanel({
             accessibilityLabel={`${item.title}. ${item.body}${item.read ? '' : '. Unread'}`}
           >
             <View style={s.icon}>
-              <Ionicons name="notifications" size={16} color={colors.error} />
+              <Ionicons name="notifications" size={15} color={colors.energy} />
             </View>
             <Text style={[s.text, !item.read && s.textUnread]} numberOfLines={1}>
               {item.body || item.title}
@@ -100,10 +100,10 @@ export function RecentNotificationsPanel({
 const s = StyleSheet.create({
   section: { marginHorizontal: spacing.lg, marginBottom: spacing.md, gap: spacing.sm },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  seeAll: { color: colors.link, fontSize: 12, fontWeight: '600' },
+  title: { fontFamily: fonts.heading, color: colors.text, fontSize: 13, fontWeight: '700' },
+  seeAll: { fontFamily: fonts.semiBold, color: colors.link, fontSize: 12, fontWeight: '600' },
   card: {
-    minHeight: 38,
+    minHeight: 40,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
@@ -111,19 +111,19 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: 6,
   },
   icon: {
-    width: 25,
-    height: 25,
-    borderRadius: radius.button,
-    backgroundColor: colors.goldSoft,
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    backgroundColor: colors.errorSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
-  text: { flex: 1, color: colors.textSecondary, fontSize: 11 },
-  textUnread: { color: colors.text, fontWeight: '600' },
-  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.error, marginHorizontal: spacing.sm },
-  empty: { flex: 1, color: colors.textMuted, fontSize: 11, paddingVertical: spacing.sm },
+  text: { flex: 1, fontFamily: fonts.body, color: colors.textSecondary, fontSize: 11 },
+  textUnread: { fontFamily: fonts.semiBold, color: colors.text, fontWeight: '600' },
+  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.energy, marginHorizontal: spacing.sm },
+  empty: { flex: 1, fontFamily: fonts.body, color: colors.textMuted, fontSize: 11, paddingVertical: spacing.sm },
 });

@@ -1,15 +1,10 @@
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../theme';
+import { colors, fonts, radius, spacing } from '../../../theme';
 
 export type DashboardRole = 'Borrower' | 'Lender';
 
-// OWNER: Member A. CP-203 Build dashboard-switch control for dual-role users.
-// Extracted from ProfileScreen so Danielo (Borrower dashboard) and Member A can
-// work without touching the same lines.
-// Only dual-role users see the switch. Everyone else stays on the Borrower view (HTML 20, 22).
-//   hasLenderRole is optional and defaults to true, so the current ProfileScreen call keeps working
-//   unchanged. Once ProfileScreen passes the real value, users without the Lender role get no switch.
+// CP-203: Pill role switch matching CoPUP new design system (Crimson 700 active on Crimson 50 track).
 export function DashboardSwitch({
   role,
   onChange,
@@ -19,7 +14,6 @@ export function DashboardSwitch({
   onChange: (role: DashboardRole) => void;
   hasLenderRole?: boolean;
 }) {
-  // A user without the Lender role can never be left on the Lender dashboard.
   useEffect(() => {
     if (!hasLenderRole && role !== 'Borrower') onChange('Borrower');
   }, [hasLenderRole, role, onChange]);
@@ -53,12 +47,31 @@ const s = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
     marginBottom: spacing.md,
-    backgroundColor: colors.border,
-    borderRadius: radius.button,
-    padding: 2,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.crimson100,
+    padding: 3,
   },
-  button: { flex: 1, height: 31, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
-  buttonActive: { backgroundColor: colors.primary },
-  label: { color: colors.primaryDark, fontSize: 10, fontWeight: '600' },
-  labelActive: { color: colors.white },
+  button: {
+    flex: 1,
+    height: 34,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonActive: {
+    backgroundColor: colors.primary,
+  },
+  label: {
+    fontFamily: fonts.semiBold,
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  labelActive: {
+    fontFamily: fonts.bold,
+    color: colors.white,
+    fontWeight: '700',
+  },
 });

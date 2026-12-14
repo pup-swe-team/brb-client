@@ -12,7 +12,7 @@ import {
   ScreenContainer,
 } from '../../../shared/components';
 
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
 import {
   UnverifiedEmailError,
   extractApiError,
@@ -232,8 +232,9 @@ const styles = StyleSheet.create({
   title: {
     color: colors.text,
     fontSize: 24,
-    lineHeight: 29,
+    lineHeight: 30,
     fontWeight: '700',
+    fontFamily: fonts.heading,
     marginBottom: 3,
   },
 
@@ -241,6 +242,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 13,
     lineHeight: 18,
+    fontFamily: fonts.regular,
     marginBottom: 19,
   },
 
@@ -291,6 +293,7 @@ const styles = StyleSheet.create({
   forgotText: {
     color: colors.link,
     fontSize: 12,
+    fontFamily: fonts.medium,
     textDecorationLine: 'underline',
   },
 
@@ -309,6 +312,7 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 13,
     fontWeight: '700',
+    fontFamily: fonts.bold,
     textAlign: 'center',
   },
 
