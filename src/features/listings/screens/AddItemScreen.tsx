@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { extractApiError } from '../../../services/http';
+import { extractApiError, isSessionExpiredError } from '../../../services/http';
 import { colors, spacing } from '../../../theme';
 import { ConfirmModal } from '../../../shared/components';
 import { getCurrentUser } from '../../auth/services/authService';
@@ -164,6 +164,10 @@ export default function AddItemScreen({ navigation, route }: any) {
       if (editing) navigation.goBack();
       else navigation.navigate('MyListings');
     } catch (e: any) {
+      if (isSessionExpiredError(e)) {
+        // RootNavigator already redirects to Login with a session-expired notice.
+        return;
+      }
       const msg = extractApiError(e);
       const isFlaggedError =
         msg.toLowerCase().includes('flagged') ||

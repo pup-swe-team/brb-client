@@ -26,7 +26,7 @@ export type RootStackParamList = {
     };
   };
 
-  Login: undefined;
+  Login: { sessionExpired?: boolean } | undefined;
   Register: undefined;
   VerifyIdentity: undefined;
   LenderProfile:

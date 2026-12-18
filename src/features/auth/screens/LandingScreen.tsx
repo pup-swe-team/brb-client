@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   ImageBackground,
   Pressable,
@@ -10,17 +11,63 @@ import {
 } from 'react-native';
 
 import { colors, fonts } from '../../../theme';
-import { getAccessToken } from '../../../services/http';
+import {
+  USE_MOCK,
+  clearAuthTokens,
+  getAccessToken,
+  getRefreshToken,
+  isJwtExpired,
+  refreshAccessToken,
+} from '../../../services/http';
 
 export default function LandingScreen({ navigation }: any) {
-  // Landing is always the first screen. If a session is already saved, Get
-  // Started resumes it (Tabs); otherwise it goes to Login.
+  const [checkingSession, setCheckingSession] = useState(false);
+
+  // Landing is always the first screen. If a valid session is saved (or can be
+  // silently refreshed with the refresh token), Get Started resumes it (Tabs);
+  // otherwise it prompts the user at Login.
   const handleGetStarted = async () => {
+    if (checkingSession) return;
+    setCheckingSession(true);
     try {
-      const token = await getAccessToken();
-      navigation.navigate(token ? 'Tabs' : 'Login');
+      const access = await getAccessToken();
+      if (USE_MOCK) {
+        navigation.navigate(access ? 'Tabs' : 'Login');
+        return;
+      }
+
+      const refresh = await getRefreshToken();
+      if (!access && !refresh) {
+        navigation.navigate('Login');
+        return;
+      }
+
+      if (access && !isJwtExpired(access)) {
+        navigation.navigate('Tabs');
+        return;
+      }
+
+      if (!refresh) {
+        await clearAuthTokens();
+        navigation.navigate('Login', { sessionExpired: true });
+        return;
+      }
+
+      try {
+        const refreshed = await refreshAccessToken({ notifyOnFail: false });
+        if (refreshed) {
+          navigation.navigate('Tabs');
+        } else {
+          navigation.navigate('Login', { sessionExpired: true });
+        }
+      } catch {
+        // Keep stored tokens on network/cold-start timeout so Tabs can retry.
+        navigation.navigate('Tabs');
+      }
     } catch {
       navigation.navigate('Login');
+    } finally {
+      setCheckingSession(false);
     }
   };
 
@@ -59,15 +106,20 @@ export default function LandingScreen({ navigation }: any) {
 
           {/* Get Started Button */}
           <Pressable
+            disabled={checkingSession}
             style={({ pressed }) => [
               styles.button,
               pressed && styles.buttonPressed,
             ]}
             onPress={handleGetStarted}
           >
-            <Text style={styles.buttonText}>
-              Get Started
-            </Text>
+            {checkingSession ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <Text style={styles.buttonText}>
+                Get Started
+              </Text>
+            )}
           </Pressable>
 
         </View>

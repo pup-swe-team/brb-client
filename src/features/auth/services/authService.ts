@@ -1,4 +1,4 @@
-import { http, USE_MOCK, clearAuthTokens, extractApiError, getApiErrorCode, getRefreshToken, setAuthTokens } from '../../../services/http';
+import { http, USE_MOCK, clearAuthTokens, extractApiError, getApiErrorCode, getRefreshToken, refreshAccessToken, setAuthTokens } from '../../../services/http';
 
 export type Affiliation = 'Student' | 'Faculty' | 'Staff';
 
@@ -127,22 +127,21 @@ export async function confirmPasswordReset(uid: string, token: string, password:
 }
 
 export async function logout(): Promise<void> {
-  const refresh = await getRefreshToken();
   try {
-    if (!USE_MOCK && refresh) {
-      await http.post('/auth/logout/', { refresh });
+    if (!USE_MOCK) {
+      // /auth/logout/ needs a valid access token and blacklists the latest
+      // rotated refresh token. Refresh silently first when possible.
+      await refreshAccessToken({ notifyOnFail: false });
+      const refresh = await getRefreshToken();
+      if (refresh) {
+        await http.post('/auth/logout/', { refresh });
+      }
     }
+  } catch {
+    // Session may already be expired or unreachable; always clear local tokens.
   } finally {
     await clearAuthTokens();
   }
 }
 
-export async function refreshAccessToken(): Promise<string | null> {
-  const refresh = await getRefreshToken();
-  if (!refresh) return null;
-  const { data } = await http.post<{ access: string }>('/auth/token/refresh/', { refresh });
-  await setAuthTokens(data.access);
-  return data.access;
-}
-
-export { extractApiError, getApiErrorCode };
+export { extractApiError, getApiErrorCode, refreshAccessToken };

@@ -33,6 +33,7 @@ function loginErrorMessage(err: unknown): string {
 
 export default function LoginScreen({
   navigation,
+  route,
 }: any) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,6 +41,8 @@ export default function LoginScreen({
   const [passwordError, setPasswordError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sessionNoticeDismissed, setSessionNoticeDismissed] = useState(false);
+  const sessionExpired = Boolean(route?.params?.sessionExpired) && !sessionNoticeDismissed;
 
   function clearErrors() {
     setEmailError('');
@@ -49,6 +52,7 @@ export default function LoginScreen({
 
   async function handleLogin() {
     clearErrors();
+    setSessionNoticeDismissed(true);
     if (loading) return;
 
     const trimmedEmail = email.trim();
@@ -109,6 +113,15 @@ export default function LoginScreen({
         <Text style={styles.subtitle}>
           Log in to keep borrowing and lending.
         </Text>
+
+        {/* SESSION EXPIRED NOTICE */}
+        {sessionExpired ? (
+          <View style={styles.sessionNotice}>
+            <Text style={styles.sessionNoticeText}>
+              Your session has expired. Please log in again.
+            </Text>
+          </View>
+        ) : null}
 
         {/* EMAIL */}
         <View style={styles.emailSection}>
@@ -254,6 +267,25 @@ const styles = StyleSheet.create({
   /* PASSWORD */
   passwordSection: {
     marginBottom: 17,
+  },
+
+  /* SESSION EXPIRED NOTICE */
+  sessionNotice: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: colors.warning,
+    borderRadius: 9,
+    backgroundColor: colors.warningSoft,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+
+  sessionNoticeText: {
+    color: colors.warning,
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: fonts.medium,
   },
 
   /* ERROR */

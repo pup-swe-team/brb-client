@@ -6,6 +6,7 @@ import {
   NavigationContainer,
   DefaultTheme,
   LinkingOptions,
+  createNavigationContainerRef,
 } from '@react-navigation/native';
 
 import {
@@ -103,6 +104,7 @@ import DeactivateAccountScreen from '../features/profile/screens/DeactivateAccou
 ========================================================= */
 
 import { ScreenContainer } from '../shared/components';
+import { onSessionExpired } from '../services/http';
 import { colors, fonts, spacing } from '../theme';
 
 /* =========================================================
@@ -390,14 +392,44 @@ const linking: LinkingOptions<RootStackParamList> = {
    ROOT NAVIGATION
 ========================================================= */
 
+const navigationRef =
+  createNavigationContainerRef<RootStackParamList>();
+
+const AUTH_ROUTE_NAMES = new Set<string>([
+  'Landing',
+  'Login',
+  'Register',
+  'VerifyEmail',
+  'EmailVerified',
+  'ForgotPassword',
+  'NewPassword',
+  'PasswordResetSent',
+  'Terms',
+  'Privacy',
+  'AccountSuspended',
+]);
+
 export function RootNavigator() {
   // Always open on the Landing page. A saved session is resumed from there
   // (Landing -> Get Started goes straight to Tabs), so testers never skip the
   // Landing page just because a token is still stored on the device.
   const initialRoute: keyof RootStackParamList = 'Landing';
 
+  useEffect(() => {
+    return onSessionExpired(() => {
+      if (!navigationRef.isReady()) return;
+      const currentRoute = navigationRef.getCurrentRoute()?.name;
+      if (currentRoute && AUTH_ROUTE_NAMES.has(currentRoute)) return;
+      navigationRef.reset({
+        index: 0,
+        routes: [{ name: 'Login', params: { sessionExpired: true } }],
+      });
+    });
+  }, []);
+
   return (
     <NavigationContainer
+      ref={navigationRef}
       linking={linking}
       theme={{
         ...DefaultTheme,
