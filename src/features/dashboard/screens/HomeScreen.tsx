@@ -241,7 +241,7 @@ export default function HomeScreen({ navigation }: any) {
             HEADER
         ================================================= */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Borrow. Return. Borrow.</Text>
+          <Text style={styles.headerTitle}>CoPUP</Text>
           <View style={styles.locationRow}>
             <Ionicons name="location-outline" size={13} color={colors.white} />
             <Text style={styles.location}>PUP Sta. Mesa, Manila</Text>

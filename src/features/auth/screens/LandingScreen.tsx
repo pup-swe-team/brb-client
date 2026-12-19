@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  ImageBackground,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -75,56 +74,48 @@ export default function LandingScreen({ navigation }: any) {
     <View style={styles.screen}>
 
       <StatusBar
-        barStyle="light-content"
+        barStyle="dark-content"
       />
 
-      <ImageBackground
-        source={require('../../../../assets/landing-background.png')}
-        style={styles.background}
-        resizeMode="cover"
-      >
+      <View style={styles.content}>
 
-        <View style={styles.content}>
+        {/* CoPUP Logo */}
+        <Image
+          source={require('../../../../assets/Logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
-          {/* BRB Logo */}
-          <Image
-            source={require('../../../../assets/Logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+        {/* Landing Text */}
+        <View style={styles.textContainer}>
+          <Text style={styles.title}>
+            Your Campus Library,
+          </Text>
 
-          {/* Landing Text */}
-          <View style={styles.textContainer}>
-            <Text style={styles.title}>
-              Your Campus Library,
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Powered by Students.
-            </Text>
-          </View>
-
-          {/* Get Started Button */}
-          <Pressable
-            disabled={checkingSession}
-            style={({ pressed }) => [
-              styles.button,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={handleGetStarted}
-          >
-            {checkingSession ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : (
-              <Text style={styles.buttonText}>
-                Get Started
-              </Text>
-            )}
-          </Pressable>
-
+          <Text style={styles.subtitle}>
+            Powered by Students.
+          </Text>
         </View>
 
-      </ImageBackground>
+        {/* Get Started Button */}
+        <Pressable
+          disabled={checkingSession}
+          style={({ pressed }) => [
+            styles.button,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleGetStarted}
+        >
+          {checkingSession ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.buttonText}>
+              Get Started
+            </Text>
+          )}
+        </Pressable>
+
+      </View>
 
     </View>
   );
@@ -134,13 +125,7 @@ const styles = StyleSheet.create({
 
   screen: {
     flex: 1,
-    backgroundColor: colors.primary,
-  },
-
-  background: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
+    backgroundColor: colors.ground,
   },
 
   content: {
@@ -164,16 +149,16 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: colors.white,
-    fontSize: 20,
+    color: colors.primary,
+    fontSize: 22,
     fontWeight: '700',
     fontFamily: fonts.heading,
     textAlign: 'center',
   },
 
   subtitle: {
-    color: colors.white,
-    fontSize: 20,
+    color: colors.primary,
+    fontSize: 22,
     fontWeight: '700',
     fontFamily: fonts.heading,
     textAlign: 'center',
@@ -182,18 +167,18 @@ const styles = StyleSheet.create({
   button: {
     width: '100%',
     height: 52,
-    backgroundColor: colors.white,
-    borderRadius: 6,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   buttonPressed: {
-    opacity: 0.8,
+    opacity: 0.85,
   },
 
   buttonText: {
-    color: colors.primary,
+    color: colors.white,
     fontSize: 15,
     fontWeight: '700',
     fontFamily: fonts.bold,
