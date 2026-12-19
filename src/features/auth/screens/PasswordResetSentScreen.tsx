@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   Pressable,
@@ -8,11 +8,16 @@ import {
 } from 'react-native';
 
 import { ScreenContainer } from '../../../shared/components';
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
+import { PasteResetLinkModal } from '../components/PasteResetLinkModal';
 
 export default function PasswordResetSentScreen({
   navigation,
+  route,
 }: any) {
+  const email: string | undefined = route?.params?.email;
+  const [modalVisible, setModalVisible] = useState(false);
+
   return (
     <ScreenContainer auth>
       <View style={styles.container}>
@@ -31,10 +36,23 @@ export default function PasswordResetSentScreen({
 
         {/* DESCRIPTION */}
         <Text style={styles.description}>
-          Follow the instruction sent in your PUP
-          {'\n'}
-          Webmail to reset your password.
+          {email
+            ? `Follow the instructions sent to ${email} in your PUP Webmail to reset your password.`
+            : 'Follow the instructions sent in your PUP\nWebmail to reset your password.'}
         </Text>
+
+        {/* PASTE RESET LINK */}
+        <Pressable
+          onPress={() => setModalVisible(true)}
+          style={({ pressed }) => [
+            styles.pasteButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.pasteText}>
+            Paste reset link
+          </Text>
+        </Pressable>
 
         {/* BACK TO LOGIN */}
         <Pressable
@@ -50,6 +68,18 @@ export default function PasswordResetSentScreen({
         </Pressable>
 
       </View>
+
+      <PasteResetLinkModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSuccess={({ uid, token }) =>
+          navigation.navigate('NewPassword', {
+            uid,
+            token,
+            preValidated: true,
+          })
+        }
+      />
     </ScreenContainer>
   );
 }
@@ -81,6 +111,7 @@ const styles = StyleSheet.create({
    */
   title: {
     color: colors.textSecondary,
+    fontFamily: fonts.heading,
     fontSize: 17,
     fontWeight: '700',
     textAlign: 'center',
@@ -94,12 +125,35 @@ const styles = StyleSheet.create({
    */
   description: {
     color: colors.textSecondary,
+    fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 16,
     textAlign: 'center',
 
     // Description → Button
-    marginBottom: 48,
+    marginBottom: 40,
+  },
+
+  /*
+   * Paste reset link
+   */
+  pasteButton: {
+    width: '100%',
+    height: 42,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+
+  pasteText: {
+    color: colors.warning,
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    fontWeight: '700',
   },
 
   /*
@@ -107,18 +161,20 @@ const styles = StyleSheet.create({
    */
   backButton: {
     width: '100%',
-    height: 39,
+    height: 42,
     borderWidth: 1,
     borderColor: colors.primary,
-    borderRadius: 5,
+    borderRadius: 6,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   backButtonText: {
     color: colors.primary,
+    fontFamily: fonts.bold,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 
   pressed: {

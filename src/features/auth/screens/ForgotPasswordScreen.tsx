@@ -12,7 +12,8 @@ import {
   ScreenContainer,
 } from '../../../shared/components';
 
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
+import { PasteResetLinkModal } from '../components/PasteResetLinkModal';
 import { extractApiError, requestPasswordReset } from '../services/authService';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,6 +26,7 @@ export default function ForgotPasswordScreen({
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pasteModalVisible, setPasteModalVisible] = useState(false);
 
   const handleSendEmail = async () => {
     if (loading) return;
@@ -43,7 +45,7 @@ export default function ForgotPasswordScreen({
     setLoading(true);
     try {
       await requestPasswordReset(email);
-      navigation.navigate('PasswordResetSent');
+      navigation.navigate('PasswordResetSent', { email });
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -124,7 +126,32 @@ export default function ForgotPasswordScreen({
           </Text>
         </Pressable>
 
+        {/* PASTE EXISTING RESET LINK */}
+        <Pressable
+          onPress={() => setPasteModalVisible(true)}
+          style={({ pressed }) => [
+            styles.pasteLinkButton,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Text style={styles.pasteLinkText}>
+            Already have a reset link? Paste it here
+          </Text>
+        </Pressable>
+
       </View>
+
+      <PasteResetLinkModal
+        visible={pasteModalVisible}
+        onClose={() => setPasteModalVisible(false)}
+        onSuccess={({ uid, token }) =>
+          navigation.navigate('NewPassword', {
+            uid,
+            token,
+            preValidated: true,
+          })
+        }
+      />
     </ScreenContainer>
   );
 }
@@ -168,6 +195,7 @@ const styles = StyleSheet.create({
 
   title: {
     color: colors.textSecondary,
+    fontFamily: fonts.heading,
     fontSize: 19,
     fontWeight: '700',
   },
@@ -191,6 +219,7 @@ const styles = StyleSheet.create({
 
   description: {
     color: colors.textSecondary,
+    fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 16,
     textAlign: 'center',
@@ -207,6 +236,7 @@ const styles = StyleSheet.create({
 
   label: {
     color: colors.textSecondary,
+    fontFamily: fonts.bold,
     fontSize: 12,
     fontWeight: '700',
     marginBottom: 10,
@@ -225,8 +255,23 @@ const styles = StyleSheet.create({
 
   sendButtonText: {
     color: colors.white,
+    fontFamily: fonts.semiBold,
     fontSize: 12,
     fontWeight: '600',
+  },
+
+  pasteLinkButton: {
+    alignSelf: 'center',
+    marginTop: 18,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
+
+  pasteLinkText: {
+    color: colors.link,
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    textDecorationLine: 'underline',
   },
 
 });

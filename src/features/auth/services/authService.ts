@@ -115,6 +115,11 @@ export async function requestPasswordReset(email: string): Promise<string> {
   return data.message ?? data.detail ?? 'If that email is registered, a reset link has been sent.';
 }
 
+export async function validatePasswordResetLink(uid: string, token: string): Promise<void> {
+  if (USE_MOCK) return;
+  await http.post('/auth/password-reset/validate/', { uid, token });
+}
+
 export async function confirmPasswordReset(uid: string, token: string, password: string, passwordConfirm: string): Promise<string> {
   if (USE_MOCK) return 'Your password has been reset.';
   const { data } = await http.post<{ message?: string; detail?: string }>('/auth/password-reset/confirm/', {

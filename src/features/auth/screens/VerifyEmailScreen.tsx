@@ -23,30 +23,82 @@ import {
   verifyEmail,
 } from '../services/authService';
 
+const NON_TOKEN_SEGMENTS = new Set([
+  'auth',
+  'verify-email',
+  'verify-email-change',
+  'reset-password',
+  'password-reset',
+  'forgot-password',
+  'email-change',
+]);
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function extractUidToken(raw: string): {
   uid?: string;
   token?: string;
 } {
-  const parsed = Linking.parse(raw.trim());
-  const query = parsed.queryParams ?? {};
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
 
-  const first = (v?: string | string[]) =>
-    Array.isArray(v) ? v[0] : v;
+  // Allow pasting an entire email snippet containing the deep/web link.
+  const urlMatch = trimmed.match(/(?:https?:\/\/|brb:\/\/)[^\s<>"']+/i);
+  const candidate = urlMatch ? urlMatch[0].replace(/[),.;]+$/, '') : trimmed;
 
-  const uid = first(
-    query.uid ?? query.user_id ?? query.uidb64,
-  );
-  const token = first(query.token ?? query.tokenb64);
+  try {
+    const parsed = Linking.parse(candidate);
+    const query = parsed.queryParams ?? {};
 
-  if (uid && token) return { uid, token };
+    const first = (v?: string | string[]) =>
+      Array.isArray(v) ? v[0] : v;
 
-  const segments = (parsed.path ?? '')
-    .split('/')
-    .filter(Boolean);
-  const last = segments.pop();
-  const second = segments.pop();
+    const uid = first(
+      query.uid ?? query.user_id ?? query.uidb64,
+    )?.trim();
+    const token = first(query.token ?? query.tokenb64)?.trim();
 
-  if (last && second) return { uid: second, token: last };
+    if (uid && token) return { uid, token };
+  } catch {
+    // Fall through to query-string and path fallbacks.
+  }
+
+  // Fallback when only query params ("?uid=...&token=..." or "uid=...&token=...") are pasted.
+  const uidMatch = candidate.match(/(?:^|[?&\s])(?:uidb64|user_id|uid)=([^\s&#]+)/i);
+  const tokenMatch = candidate.match(/(?:^|[?&\s])(?:tokenb64|token)=([^\s&#]+)/i);
+  if (uidMatch?.[1] && tokenMatch?.[1]) {
+    return {
+      uid: safeDecode(uidMatch[1]),
+      token: safeDecode(tokenMatch[1]),
+    };
+  }
+
+  try {
+    const parsed = Linking.parse(candidate);
+    const segments = (parsed.path ?? '')
+      .split('/')
+      .filter(Boolean);
+    const last = segments.pop();
+    const second = segments.pop();
+
+    if (
+      last &&
+      second &&
+      !NON_TOKEN_SEGMENTS.has(second.toLowerCase()) &&
+      !NON_TOKEN_SEGMENTS.has(last.toLowerCase()) &&
+      !last.includes('=')
+    ) {
+      return { uid: second, token: last };
+    }
+  } catch {
+    // Ignore parse failure.
+  }
 
   return {};
 }

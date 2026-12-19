@@ -89,8 +89,8 @@ export type RootStackParamList = {
   EmailVerified: undefined;
 
   ForgotPassword: undefined;
-  NewPassword: { uid?: string; token?: string } | undefined;
-  PasswordResetSent: undefined;
+  NewPassword: { uid?: string; token?: string; preValidated?: boolean } | undefined;
+  PasswordResetSent: { email?: string } | undefined;
 
   Terms: undefined;
   Privacy: undefined;
